@@ -46,3 +46,14 @@ docs/weekly_reports/figures/r5_*.png
 
 # Claude Code project notes (local only)
 CLAUDE.md
+
+# second batch of supermarket videos (2026-11-14), Drive zip
+Test_Videos_2/
+Uni 2-*.zip
+
+# dashboard keyframes from our own footage (scripts/make_dashboard_photos.py): data, share via Drive
+app/mockup/img/
+app/mockup/site/img/
+data/annotation_batch2/
+data/labels_review/
+kernel.errors.txt

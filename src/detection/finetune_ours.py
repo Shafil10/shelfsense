@@ -62,19 +62,42 @@ def pairs_in(folder):
     return [(p, folder / "labels" / f"{p.stem}.txt") for p in sorted((folder / "images").glob("*.jpg"))]
 
 
-def build_dataset(export, out, val_fraction, seed):
-    ids = export_class_ids(export)
-    remap = {ids["product"]: 0, ids["empty_gap"]: 1}
+def degrade_copies(out, seed):
+    """Cheap-phone copies of every train frame: same labels (YOLO boxes are relative, so resizing keeps them)."""
+    import cv2
+    from src.detection.bench_matrix import degrade
+    rng = random.Random(seed)
+    imgs = sorted((out / "images" / "train").glob("*.jpg"))
+    for img in imgs:
+        scale = rng.choice([0.375, 0.5, 0.625])
+        jpeg = rng.choice([None, 20, 35])
+        blur = rng.choice([None, None, 7, 9])
+        small = degrade(cv2.imread(str(img)), scale, jpeg, blur)
+        cv2.imwrite(str(out / "images" / "train" / f"{img.stem}_lowq.jpg"), small)
+        shutil.copy(out / "labels" / "train" / f"{img.stem}.txt", out / "labels" / "train" / f"{img.stem}_lowq.txt")
+    return len(imgs)
+
+
+def build_dataset(exports, out, val_fraction, seed):
     if out.exists():
         shutil.rmtree(out)
-    train_pairs = pairs_in(export / "train") + (pairs_in(export / "valid") if (export / "valid").exists() else [])
-    videos = sorted({video_of(p.name) for p, _ in train_pairs})
+    remaps, train_pairs, test_pairs = [], [], []
+    for export in exports:
+        ids = export_class_ids(export)
+        remap = {ids["product"]: 0, ids["empty_gap"]: 1}
+        tp = pairs_in(export / "train") + (pairs_in(export / "valid") if (export / "valid").exists() else [])
+        train_pairs += [(p, l, remap) for p, l in tp]
+        test_pairs += [(p, l, remap) for p, l in pairs_in(export / "test")]
+    videos = sorted({video_of(p.name) for p, _, _ in train_pairs})
     random.Random(seed).shuffle(videos)
     val_videos = set(videos[:max(1, round(len(videos) * val_fraction))])
-    copy_split([x for x in train_pairs if video_of(x[0].name) not in val_videos], out, "train", remap)
-    copy_split([x for x in train_pairs if video_of(x[0].name) in val_videos], out, "val", remap)
-    copy_split(pairs_in(export / "test"), out, "test", remap)
-    copy_split(pairs_in(export / "test"), out, "test_product", remap, keep={0})  # for the 1-class SKU model
+    def split(pairs, name, keep=None):
+        for p, l, remap in pairs:
+            copy_split([(p, l)], out, name, remap, keep)
+    split([x for x in train_pairs if video_of(x[0].name) not in val_videos], "train")
+    split([x for x in train_pairs if video_of(x[0].name) in val_videos], "val")
+    split(test_pairs, "test")
+    split(test_pairs, "test_product", keep={0})  # for the 1-class SKU model
     (out / "data.yaml").write_text(f"path: {out.as_posix()}\ntrain: images/train\nval: images/val\n"
                                    "test: images/test\nnames:\n  0: product\n  1: empty_gap\n")
     (out / "data_product.yaml").write_text(f"path: {out.as_posix()}\ntrain: images/train\n"
@@ -105,7 +128,9 @@ def count_errors(model, test_dir, kw):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--export", required=True, help="unzipped Roboflow YOLOv8 export")
+    ap.add_argument("--export", required=True, nargs="+", help="unzipped Roboflow YOLOv8 export(s)")
+    ap.add_argument("--init", help="starting weights (default: --sku-weights); e.g. E:/tools/yolo-weights/yolo11n.pt")
+    ap.add_argument("--degrade", action="store_true", help="add cheap-phone copies of the train frames")
     ap.add_argument("--sku-weights", required=True)
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
     ap.add_argument("--epochs", type=int, help="override finetune.epochs")
@@ -122,11 +147,13 @@ def main():
            "workers": sku["workers"],
            "plots": False, "verbose": False, "exist_ok": True}
 
-    counts, val_videos = build_dataset(Path(args.export), out, cfg["val_fraction"], cfg["seed"])
+    counts, val_videos = build_dataset([Path(e) for e in args.export], out, cfg["val_fraction"], cfg["seed"])
+    if args.degrade:
+        counts["train_lowq_copies"] = degrade_copies(out, cfg["seed"])
 
     t = time.time()
     run_dir = ROOT / "runs" / "detect" / args.name
-    YOLO(args.sku_weights).train(
+    YOLO(args.init or args.sku_weights).train(
         data=str(out / "data.yaml"), epochs=args.epochs or cfg["epochs"], imgsz=sku["img_size"],
         batch=sku["batch"], max_det=det["max_det"], patience=cfg["patience"], seed=cfg["seed"],
         device=device, workers=sku["workers"], project=str(run_dir.parent), name=args.name,
@@ -140,7 +167,7 @@ def main():
                         project=str(run_dir), name="test_finetuned", **vkw)
 
     rows_b, rows_a = count_errors(before, out, kw), count_errors(after, out, kw)
-    with open(ROOT / "data" / "results" / "yolo_finetune_counts.csv", "w", newline="", encoding="utf-8") as f:
+    with open(ROOT / "data" / "results" / f"yolo_finetune_counts_{args.name}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["image", "video", "true_products", "pred_sku110k", "pred_finetuned"])
         w.writeheader()
         for b, a in zip(rows_b, rows_a):
@@ -152,13 +179,14 @@ def main():
 
     result = {
         "dataset": counts, "val_videos": val_videos, "train_minutes": train_minutes,
+        "init_weights": args.init or args.sku_weights, "degraded_copies": args.degrade,
         "test_ap_sku110k_only": ap_per_class(m_before, {0: "product"}),
         "test_ap_finetuned": ap_per_class(m_after, {0: "product", 1: "empty_gap"}),
         "count_mae_sku110k_only": mae(rows_b), "count_mae_finetuned": mae(rows_a),
         "mean_true_products_per_frame": round(sum(r["true_products"] for r in rows_b) / len(rows_b), 1),
         "weights": str((run_dir / "weights" / "best.pt").relative_to(ROOT)),
     }
-    (ROOT / "data" / "results" / "yolo_finetune_eval.json").write_text(json.dumps(result, indent=2))
+    (ROOT / "data" / "results" / f"yolo_finetune_eval_{args.name}.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
 
 

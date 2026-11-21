@@ -6,6 +6,8 @@
 # --- client
 coco fresh
 nutricoco
+কোকো ফ্রেশ = coco fresh
+premium coconut pudding = coco fresh   # text on the black lid of the premium cup
 
 # --- soft drinks, water, energy
 coca-cola
@@ -243,3 +245,66 @@ pran
 aci
 aci pure
 square
+
+# --- seen in our supermarket videos (configs/brands_seen.csv, scripts/sync_brands.py)
+সেভেন আপ = 7up
+পেপসি = pepsi
+মিরিন্ডা = mirinda
+কোকা-কোলা = coca-cola
+স্প্রাইট = sprite
+ফান্টা = fanta
+nutrilife
+fontana
+রুচি = ruchi
+প্রাণ = pran
+তীর = teer
+কুরকুরে = kurkure
+sun chips
+বোম্বে সুইটস = bombay sweets
+nachoz
+slanty
+metro
+pheni
+nut walker
+swiss garden
+golden garden
+alesto
+koh-kae
+tong garden
+মি. নুডলস = mr. noodles
+ম্যাগি = maggi
+eggy
+ফ্রেশ = fresh
+doodles
+অলিম্পিক = olympic
+buldak
+samyang
+shin ramyun
+neoguri
+nongshim
+suree
+maepranom
+hellmann's
+heinz
+best's
+sajeeb
+সজীব = sajeeb
+ceylon naturals
+bio zhen
+doctor's
+bragg
+andrea milano
+m. busto
+italiano
+mizkan
+i am organic
+tenten
+kikkoman
+chin-su
+sriraja panich
+thai dragon
+tabasco
+choco moo
+nocilla
+st. dalfour
+# --- end of seen brands

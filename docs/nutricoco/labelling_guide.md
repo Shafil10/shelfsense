@@ -6,8 +6,8 @@ cups and check their position. Tool: Roboflow (free plan), one project "nutricoc
 ## Classes (spell them exactly like this)
 | Class | Box around | Notes |
 |---|---|---|
-| `NutriCoco cup` | every visible Coco Fresh cup (any flavour) | also partly hidden cups if you can tell it is ours |
-| `NutriCoco box` | every Coco Fresh carton | |
+| `NutriCoco cup` | every visible Coco Fresh cup (any flavour) | also partly hidden cups if you can tell it is ours. Two looks: green cup with Bangla "কোকো ফ্রেশ কোকোনাট পুডিং" and coconut picture (side view); black lid with a bright green ring and "NUTRICOCO PREMIUM COCONUT PUDDING" in gold (top view, common in fridges). Older renders show a grey lid. |
+| `NutriCoco box` | every Coco Fresh carton | 6-cup box: white with pink, blue and green print, coconut pictures, "COCO FRESH PREMIUM COCONUT PUDDING" on the front; open boxes show 6 black lids |
 | `other product` | every other product on the **same shelves** as NutriCoco cups | needed for shelf share; skip far-away shelves |
 | `empty gap` | an empty space where a product would fit | only on shelves that hold NutriCoco products |
 

@@ -5,6 +5,7 @@ complete page at app/mockup/site/index.html.
 
 Run from the project root:  python scripts/build_mockup_site.py
 """
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +26,10 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(page, encoding="utf-8", newline="\n")
     print(f"wrote {OUT.relative_to(ROOT)} ({len(page):,} chars)")
+    img = SRC.parent / "img"            # real keyframes from scripts/make_dashboard_photos.py (optional)
+    if img.exists():
+        shutil.copytree(img, OUT.parent / "img", dirs_exist_ok=True)
+        print(f"copied {len(list(img.iterdir()))} files to {(OUT.parent / 'img').relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

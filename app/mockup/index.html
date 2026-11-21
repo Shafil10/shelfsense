@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: control strip, then a glass "audit console" over an aurora + grid backdrop. Wide screens get a side rail; narrow screens (or the phone preview) a bottom tab bar. Dark-first, light theme kept. */
 :root {
@@ -471,6 +471,105 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .scanline { display: none; }
 }
+
+/* ===== "Real" theme (2026-11-22): plain retail-operations look. Light by default, solid white cards, one green
+   accent, no aurora / glow / neon / glass. Overrides the console styles above; dark stays available (☾). ===== */
+:root, :root:not([data-theme="dark"]) {
+  --bg: #F3F4F6; --surface: #FFFFFF; --surface-solid: #FFFFFF; --surface-2: #F6F7F9;
+  --line: #E3E6EA; --line-strong: #CDD2D8; --fg: #1D2329; --muted: #5E6A77;
+  --accent: #0E7C5A; --accent-2: #0E7C5A; --accent-soft: #E7F4EF; --on-accent: #FFFFFF; --glow: transparent;
+  --ok: #157F4B; --ok-soft: #E8F5EE; --warn: #A15C00; --warn-soft: #FDF3E3; --bad: #C2312F; --bad-soft: #FCEBEA;
+  --fridge-in: #EEF1F4; --fridge-body: #DDE2E7; --device: #1D2329; --grid: transparent;
+  --aurora-1: transparent; --aurora-2: transparent; --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .04);
+  --font-display: "IBM Plex Sans", "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #15181C; --surface: #1D2126; --surface-solid: #1D2126; --surface-2: #24292F;
+  --line: #2F353C; --line-strong: #3D444C; --fg: #E6E9EC; --muted: #9AA4AE;
+  --accent: #3DBB8A; --accent-2: #3DBB8A; --accent-soft: rgba(61, 187, 138, .12); --on-accent: #0B1A14; --glow: transparent;
+  --ok: #4CC38A; --ok-soft: rgba(76, 195, 138, .12); --warn: #E0A93B; --warn-soft: rgba(224, 169, 59, .12); --bad: #EF6B67; --bad-soft: rgba(239, 107, 103, .12);
+  --grid: transparent; --aurora-1: transparent; --aurora-2: transparent; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  --font-display: "IBM Plex Sans", "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif; color-scheme: dark;
+}
+.bgfx, .apphead::after, .panel::before, .kpi::before, .kpi::after, .rolecard::before, .drop::after, .scanline { display: none !important; }
+.apphead, .panel, .kpi, .rolecard, .live, .modal .box2, .demo, .tabbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.apphead, .panel, .kpi, .rolecard, .live { background: var(--surface-solid); box-shadow: var(--shadow); border: 1px solid var(--line); }
+.apphead { border-radius: 10px; } .panel { border-radius: 10px; } .kpi { border-radius: 10px; } .rolecard, .live { border-radius: 12px; }
+.demo { background: var(--surface-solid); }
+.demo .tag { color: var(--muted); font-family: var(--font-body); } .demo .tag::before { box-shadow: none; animation: none; background: var(--warn); }
+h1, h2, h3, .logo { font-family: var(--font-display); letter-spacing: 0; }
+h1 { font-weight: 600; font-size: 1.55rem; } h2 { font-size: 1rem; font-weight: 600; }
+.pagehead h1, .login .hero h1 { background: none !important; color: var(--fg) !important; -webkit-text-fill-color: currentColor; animation: none !important; }
+.login .hero h1 { font-weight: 700; font-size: 2.4rem; }
+.eyebrow, th { font-family: var(--font-body); letter-spacing: .04em; }
+.logo svg { filter: none; } .logo .ring { animation: none; display: none; }
+.btn { border-radius: 6px; background: var(--surface-solid); border-color: var(--line-strong); }
+.btn:hover { box-shadow: none; transform: none; background: var(--surface-2); border-color: var(--line-strong); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); box-shadow: none; }
+.btn.danger:hover { box-shadow: none; }
+.seg button[aria-pressed="true"], .framestrip button[aria-pressed="true"], .decide button[aria-pressed="true"] { box-shadow: none; }
+select.inp, input.inp { border-radius: 6px; } select.inp:hover, input.inp:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+.side button { border-radius: 6px; } .side button:hover { transform: none; }
+.side button[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); border-color: transparent; }
+.kpi:hover { transform: none; box-shadow: var(--shadow); border-color: var(--line); }
+.kpi .eyebrow { padding-left: 0; } .kpi .v { text-shadow: none !important; font-weight: 600; }
+.kpi.alert { background: var(--surface-solid); border-color: var(--line); box-shadow: inset 3px 0 0 var(--warn), var(--shadow); }
+.bar > i { background: var(--accent); box-shadow: none; }
+svg.chart .line { filter: none; stroke: var(--accent); }
+.spark { background: var(--accent); box-shadow: none; } .spark svg { animation: none; }
+.assistant { background: var(--surface-solid); border-color: var(--line); }
+.alrt .dot, .trow .dot, .check.ok .ic, .check.bad .ic, .finding .stripe, .finding.bad .stripe, .finding.warn .stripe, .finding.ok .stripe, .route .stop.done .n { box-shadow: none !important; }
+.ring-s .ring-fg { filter: none !important; }
+.box.bad, .box.warn { filter: none; }
+.stamp { text-shadow: none; box-shadow: none; border-width: 2px; border-style: solid; transform: none; animation: none; letter-spacing: .06em; font-family: var(--font-body); font-weight: 700; }
+.result.ok, .result.bad { box-shadow: none; } .result .big, .result.ok .big, .result.bad .big { text-shadow: none; }
+.score { background: none; color: var(--accent); -webkit-text-fill-color: currentColor; }
+.spin { box-shadow: none; } .prog > i { background: var(--accent); animation: none; box-shadow: none; }
+.toggle input:checked + span { box-shadow: inset 0 0 0 1px var(--accent); }
+.rolecard:hover { transform: none; border-color: var(--accent); box-shadow: var(--shadow); }
+.rolecard .ico { box-shadow: none; }
+.modal .box2 { box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+[style*="text-shadow"] { text-shadow: none !important; }
+@container app (max-width: 760px) { .tabbar { background: var(--surface-solid); } .tabbar button[aria-current="page"]::before { box-shadow: none; } .tabbar button[aria-current="page"] svg { filter: none; } }
+.enter > *, .enter .kpi, .enter .rolecard, .enter .live, .enter .hero > *, .enter .finding, .enter tbody tr { animation-duration: .25s; }
+
+/* real keyframes from our supermarket videos (evidence view and sign-in page) */
+.photo-ev { position: relative; width: 100%; max-width: 340px; margin: 0 auto; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 9 / 16; }
+.photo-ev .evwrap { position: absolute; inset: 0; }
+.photo-ev video { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.photo-ev .evwrap svg { pointer-events: none; transition: opacity .15s; }
+.photo-ev .pbl { font: 600 26px var(--font-body); fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, .75); stroke-width: 6px; }
+.photo-ev .pbl.hit { fill: #FFD2D0; }
+.photo-ev:has(video) .cap { bottom: 44px; background: rgba(0, 0, 0, .55); }
+.lmap .leaflet-tile-pane { filter: none; } :root[data-theme="dark"] .lmap .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+.photo-ev img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-ev svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-ev .pb { fill: none; stroke: rgba(255, 255, 255, .75); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.photo-ev .pb.hit { stroke: var(--bad); stroke-width: 3; }
+.photo-ev .pb.rev { stroke: #F2B233; stroke-width: 3; stroke-dasharray: 6 3; }
+.photo-ev .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; font-size: .72rem; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); display: flex; justify-content: space-between; gap: 8px; }
+.live .photo-ev { max-width: 250px; }
+.thumbs { display: flex; gap: 6px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+.thumbs button { padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; width: 54px; position: relative; }
+.thumbs button img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; }
+.thumbs button span { position: absolute; left: 0; right: 0; bottom: 0; font-size: .62rem; color: #fff; background: rgba(0, 0, 0, .55); text-align: center; }
+.thumbs button[aria-pressed="true"] { border-color: var(--accent); }
+.ev-note { font-size: .72rem; color: var(--muted); text-align: center; margin: 8px 0 0; }
+
+/* new upload from a merchandiser: glowing dot until the auditor opens it */
+.newdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #1FA971; position: relative; flex: none; vertical-align: middle; margin-right: 8px; box-shadow: 0 0 0 0 rgba(31, 169, 113, .7); animation: newglow 1.6s ease-out infinite; }
+@keyframes newglow { 0% { box-shadow: 0 0 0 0 rgba(31, 169, 113, .65); } 70% { box-shadow: 0 0 0 9px rgba(31, 169, 113, 0); } 100% { box-shadow: 0 0 0 0 rgba(31, 169, 113, 0); } }
+.chip.new { background: #E3F6EC; color: #11764A; box-shadow: inset 0 0 0 1px #9AD9B8; }
+:root[data-theme="dark"] .chip.new { background: rgba(31, 169, 113, .15); color: #5FD39E; box-shadow: inset 0 0 0 1px rgba(31, 169, 113, .5); }
+tr.is-new td { background: #F1FAF5; } :root[data-theme="dark"] tr.is-new td { background: rgba(31, 169, 113, .07); }
+.newlist .nrow { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.newlist .nrow:last-child { border-bottom: 0; }
+.newlist .nrow img { width: 54px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; display: block; }
+.newlist .nrow:hover strong { color: var(--accent); }
+.side .newdot { margin: 0 0 0 auto; }
+@media (prefers-reduced-motion: reduce) { .newdot { animation: newglow 1.6s ease-out infinite !important; } }
 </style>
 
 <div class="demo" id="demo"></div>
@@ -478,6 +577,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 <div class="stage" id="stage"><div class="app" id="app"></div></div>
 <div id="modal"></div>
 
+<script src="img/photos.js" onerror="window.SS_PHOTOS=null"></script>
 <script>
 (function () {
 "use strict";
@@ -492,6 +592,8 @@ const BRAND = {
   "Other dessert": { c: "#8E99AB", owner: null }, "Other dairy": { c: "#6F7B8E", owner: null }, "Other drink": { c: "#A4AEBD", owner: null }
 };
 const FILLER = ["Other dessert", "Other dairy", "Other drink"];
+// Brands read on the shelves of our supermarket videos: edit configs/brands_seen.csv, then run scripts/sync_brands.py
+/*BRANDS_SEEN_START*/const BRANDS_SEEN = [{"b":"7up","bn":"সেভেন আপ","cat":"soft drinks","co":"Transcom Beverages (PepsiCo bottler)","o":"Bangladesh (bottled)","v":"WA0115-0118"},{"b":"Pepsi","bn":"পেপসি","cat":"soft drinks","co":"Transcom Beverages (PepsiCo bottler)","o":"Bangladesh (bottled)","v":"WA0115 WA0118"},{"b":"Mountain Dew","bn":"","cat":"soft drinks","co":"Transcom Beverages (PepsiCo bottler)","o":"Bangladesh (bottled)","v":"WA0115-0118"},{"b":"Mirinda","bn":"মিরিন্ডা","cat":"soft drinks","co":"Transcom Beverages (PepsiCo bottler)","o":"Bangladesh (bottled)","v":"WA0115 WA0117 WA0118"},{"b":"Coca-Cola","bn":"কোকা-কোলা","cat":"soft drinks","co":"Coca-Cola Bangladesh","o":"Bangladesh (bottled)","v":"WA0119 WA0120"},{"b":"Sprite","bn":"স্প্রাইট","cat":"soft drinks","co":"Coca-Cola Bangladesh","o":"Bangladesh (bottled)","v":"WA0119 WA0120"},{"b":"Fanta","bn":"ফান্টা","cat":"soft drinks","co":"Coca-Cola Bangladesh","o":"Bangladesh (bottled)","v":"WA0119 WA0120"},{"b":"Tipco","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121 WA0123"},{"b":"Malee","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121-0123"},{"b":"Chabaa","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121-0123"},{"b":"Cyprina","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121-0123"},{"b":"Latina","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121-0123"},{"b":"Stute","bn":"","cat":"juice","co":"","o":"imported","v":"WA0121-0123"},{"b":"Nutrilife","bn":"","cat":"juice","co":"","o":"","v":"WA0121 WA0123"},{"b":"Fontana","bn":"","cat":"juice","co":"","o":"","v":"WA0122"},{"b":"Ruchi","bn":"রুচি","cat":"snacks / puffed rice / jam","co":"Square Food & Beverage","o":"Bangladesh","v":"WA0124 WA0126 WA0134 WA0178"},{"b":"Pran","bn":"প্রাণ","cat":"puffed rice / sauce / jam","co":"PRAN-RFL Group","o":"Bangladesh","v":"WA0125 WA0158 WA0166-0168 WA0173 WA0177"},{"b":"Teer","bn":"তীর","cat":"puffed rice","co":"City Group","o":"Bangladesh","v":"WA0124 WA0126"},{"b":"Pure","bn":"","cat":"puffed rice / semai / vermicelli","co":"","o":"","v":"WA0125 WA0132"},{"b":"Kurkure","bn":"কুরকুরে","cat":"snacks","co":"PepsiCo","o":"","v":"WA0127-0129"},{"b":"Lay's","bn":"","cat":"snacks","co":"PepsiCo","o":"","v":"WA0127"},{"b":"Sun Chips","bn":"","cat":"snacks","co":"","o":"","v":"WA0130"},{"b":"Bombay Sweets","bn":"বোম্বে সুইটস","cat":"snacks","co":"Bombay Sweets & Co.","o":"Bangladesh","v":"WA0130 WA0134 WA0137"},{"b":"Mr. Twist","bn":"","cat":"snacks","co":"","o":"","v":"WA0130"},{"b":"Nachoz","bn":"","cat":"snacks","co":"","o":"","v":"WA0130"},{"b":"Alooz","bn":"","cat":"snacks","co":"","o":"","v":"WA0130 WA0132"},{"b":"Slanty","bn":"","cat":"snacks","co":"","o":"","v":"WA0130"},{"b":"Metro","bn":"","cat":"lachcha semai","co":"","o":"","v":"WA0131"},{"b":"Pheni","bn":"","cat":"vermicelli","co":"","o":"","v":"WA0133"},{"b":"Nut Walker","bn":"","cat":"nuts","co":"","o":"imported","v":"WA0136 WA0138 WA0139 WA0141"},{"b":"Swiss Garden","bn":"","cat":"dried fruit","co":"","o":"imported","v":"WA0136"},{"b":"Golden Garden","bn":"","cat":"dried fruit","co":"","o":"imported","v":"WA0136 WA0139"},{"b":"Alesto","bn":"","cat":"nuts","co":"","o":"imported","v":"WA0138 WA0141"},{"b":"Koh-Kae","bn":"","cat":"nuts","co":"","o":"imported","v":"WA0139"},{"b":"Tong Garden","bn":"","cat":"nuts","co":"","o":"imported","v":"WA0139"},{"b":"Mr. Noodles","bn":"মি. নুডলস","cat":"noodles","co":"PRAN-RFL Group","o":"Bangladesh","v":"WA0140 WA0143 WA0147"},{"b":"Mama","bn":"","cat":"noodles","co":"","o":"imported","v":"WA0140"},{"b":"Maggi","bn":"ম্যাগি","cat":"noodles","co":"Nestlé Bangladesh","o":"Bangladesh","v":"WA0140 WA0142 WA0143"},{"b":"Eggy","bn":"","cat":"noodles","co":"","o":"","v":"WA0140"},{"b":"Fresh","bn":"ফ্রেশ","cat":"noodles","co":"Meghna Group","o":"Bangladesh","v":"WA0140"},{"b":"Doodles","bn":"","cat":"noodles","co":"","o":"","v":"WA0142"},{"b":"Olympic","bn":"অলিম্পিক","cat":"noodles / biscuits","co":"Olympic Industries","o":"Bangladesh","v":"WA0143"},{"b":"Buldak","bn":"","cat":"noodles / sauce","co":"Samyang","o":"imported","v":"WA0144 WA0146 WA0160"},{"b":"Samyang","bn":"","cat":"noodles","co":"Samyang","o":"imported","v":"WA0144 WA0146"},{"b":"Shin Ramyun","bn":"","cat":"noodles","co":"Nongshim","o":"imported","v":"WA0145 WA0146"},{"b":"Neoguri","bn":"","cat":"noodles","co":"Nongshim","o":"imported","v":"WA0145"},{"b":"Nongshim","bn":"","cat":"noodles","co":"Nongshim","o":"imported","v":"WA0145 WA0146"},{"b":"Suree","bn":"","cat":"rice noodles","co":"","o":"imported","v":"WA0147"},{"b":"Maepranom","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0149"},{"b":"Hellmann's","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0149"},{"b":"Heinz","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0149 WA0155 WA0162 WA0164 WA0166"},{"b":"Best's","bn":"","cat":"sauce / jam","co":"","o":"imported","v":"WA0149 WA0155 WA0164 WA0171 WA0174 WA0179"},{"b":"Sajeeb","bn":"সজীব","cat":"sauce","co":"Sajeeb Group","o":"Bangladesh","v":"WA0150"},{"b":"Ceylon Naturals","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0151 WA0157"},{"b":"Bio Zhen","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0151"},{"b":"Doctor's","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0151 WA0152 WA0153"},{"b":"Bragg","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0152-0154"},{"b":"Andrea Milano","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0153"},{"b":"M. Busto","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0153"},{"b":"Italiano","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0154 WA0157"},{"b":"Mizkan","bn":"","cat":"vinegar","co":"","o":"imported","v":"WA0157"},{"b":"Cerelac","bn":"","cat":"baby food","co":"Nestlé Bangladesh","o":"Bangladesh","v":"WA0156"},{"b":"I am Organic","bn":"","cat":"baby food","co":"","o":"imported","v":"WA0156"},{"b":"Tenten","bn":"","cat":"baby noodles","co":"","o":"imported","v":"WA0156"},{"b":"Shezan","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0158"},{"b":"Life","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0159 WA0160 WA0161"},{"b":"Kikkoman","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0160-0162"},{"b":"Chin-Su","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0163"},{"b":"Sriraja Panich","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0163"},{"b":"Thai Dragon","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0164"},{"b":"Tabasco","bn":"","cat":"sauce","co":"","o":"imported","v":"WA0165"},{"b":"Choco Moo","bn":"","cat":"spread","co":"","o":"","v":"WA0169 WA0176"},{"b":"Nocilla","bn":"","cat":"spread","co":"","o":"imported","v":"WA0170 WA0176"},{"b":"St. Dalfour","bn":"","cat":"jam","co":"","o":"imported","v":"WA0171-0175 WA0179"}];/*BRANDS_SEEN_END*/
 const AGREED = 4; // cups at the fridge front per shop (sample until Annex A of the NutriCoco agreement is filled)
 const CUP_IMG = "data:image/jpeg;base64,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";
 const COMPANIES = [
@@ -589,6 +691,12 @@ const TX = {
     name: "Name", role: "Role", status: "Status", active: "Active", addUser: "Add user", usersP: "Merchandisers record visits, auditors decide, admins configure.",
     ownerBrand: "Fridge brand", paidShelf: "Paid shelf", fee: "Monthly fee",
     brandsP: "Cooler purity uses this table. A fridge fails if it holds a brand owned by a different company.", brand: "Brand", owner: "Owner",
+    evNoteVid: "The real video from our supermarket recordings. Click a keyframe or a finding: the video stops there and shows the detector boxes and the brands read on that frame.", evPlaying: "playing (boxes on paused keyframes)",
+    ff_title: "Found in this video", ff_real: "Measured on the footage", ff_comp: "<b>{b}</b> ({c}) on a shelf paid for by {o}", ff_integ: "{x}", ff_ocr: "brand read (OCR)", ff_check: "integrity check",
+    ff_none: "No integrity problem in this video. Brand reading found no competitor product.", ff_none_owner: "No product of another company found on this {o} shelf, and no integrity problem.",
+    ff_brands: "Brands read on {n} keyframes:", ff_scope: "Checks that run on real footage today: video integrity and brands read by OCR. Empty space and agreed position need the detector trained on our labelled frames.", ff_sample: "sample data",
+    evNote: "Real keyframes and detector boxes from our supermarket videos. Shops and findings are sample data.", products: "products", newUploads: "New uploads", newUploadsP: "Videos sent by merchandisers that you have not opened yet", newChip: "New", minAgo: "{n} min ago", noNew: "No new uploads. New videos from merchandisers appear here with a green dot.",
+    seenH: "Brands in our supermarket footage", seenP: "{n} brands read on the shelves of our Bangladeshi supermarket videos. Brand reading (OCR) recognises these names in English and Bangla. Empty company or origin = not confirmed yet.", seenCat: "Category", seenCo: "Company", seenOrigin: "Origin", seenVideos: "Seen in videos", seenSearch: "Search brand, category or company", seenAll: "All", seenBd: "Bangladeshi", seenImp: "Imported",
     threshold: "Review threshold", thresholdD: "Findings below this confidence go to the review queue instead of counting automatically. Higher means fewer false accusations and more manual work.",
     blurMax: "Blur limit (Crete score)", blurMaxD: "Frames scoring above this are dropped. 0 is sharp, 1 is fully blurred.", fps: "Frame sampling", fpsD: "Frames taken per second of video before blur and duplicate filtering.",
     showVerdict: "Show AI results to merchandisers", showVerdictD: "When off, merchandisers only see Accepted or Re-record.",
@@ -683,6 +791,12 @@ const TX = {
     name: "নাম", role: "ভূমিকা", status: "অবস্থা", active: "সক্রিয়", addUser: "ইউজার যোগ", usersP: "মার্চেন্ডাইজার ভিজিট রেকর্ড করেন, অডিটর সিদ্ধান্ত নেন, অ্যাডমিন সেটআপ করেন।",
     ownerBrand: "ফ্রিজের ব্র্যান্ড", paidShelf: "পেইড তাক", fee: "মাসিক ফি",
     brandsP: "কুলার বিশুদ্ধতা এই তালিকা ব্যবহার করে। অন্য কোম্পানির ব্র্যান্ড থাকলে ফ্রিজ ব্যর্থ হয়।", brand: "ব্র্যান্ড", owner: "মালিক",
+    evNoteVid: "আমাদের সুপারশপ রেকর্ডিংয়ের আসল ভিডিও। একটি কিফ্রেম বা ফলাফলে ক্লিক করুন: ভিডিও সেখানে থামবে এবং ওই ফ্রেমের ডিটেক্টর বক্স ও পড়া ব্র্যান্ড দেখাবে।", evPlaying: "চলছে (থামানো কিফ্রেমে বক্স)",
+    ff_title: "এই ভিডিওতে যা পাওয়া গেছে", ff_real: "ফুটেজ থেকে মাপা", ff_comp: "<b>{b}</b> ({c}) — {o}-এর টাকা দেওয়া তাকে", ff_integ: "{x}", ff_ocr: "ব্র্যান্ড পড়া (OCR)", ff_check: "সত্যতা যাচাই",
+    ff_none: "এই ভিডিওতে সত্যতার কোনো সমস্যা নেই। ব্র্যান্ড পড়ায় কোনো প্রতিযোগী পণ্য পাওয়া যায়নি।", ff_none_owner: "এই {o} তাকে অন্য কোম্পানির পণ্য পাওয়া যায়নি, সত্যতার সমস্যাও নেই।",
+    ff_brands: "{n}টি কিফ্রেমে পড়া ব্র্যান্ড:", ff_scope: "আসল ফুটেজে আজ যে যাচাই চলে: ভিডিওর সত্যতা ও OCR দিয়ে ব্র্যান্ড পড়া। খালি জায়গা ও চুক্তির অবস্থান যাচাইয়ের জন্য আমাদের লেবেল করা ফ্রেমে ট্রেইন করা ডিটেক্টর লাগবে।", ff_sample: "নমুনা ডেটা",
+    evNote: "আমাদের সুপারশপ ভিডিওর আসল কিফ্রেম ও ডিটেক্টরের বক্স। দোকান ও ফলাফল নমুনা ডেটা।", products: "পণ্য", newUploads: "নতুন আপলোড", newUploadsP: "মার্চেন্ডাইজারদের পাঠানো যে ভিডিও আপনি এখনো খোলেননি", newChip: "নতুন", minAgo: "{n} মিনিট আগে", noNew: "নতুন আপলোড নেই। মার্চেন্ডাইজারের নতুন ভিডিও এখানে সবুজ বিন্দু দিয়ে দেখাবে।",
+    seenH: "আমাদের সুপারশপ ভিডিওতে পাওয়া ব্র্যান্ড", seenP: "আমাদের বাংলাদেশি সুপারশপ ভিডিওর তাকে {n}টি ব্র্যান্ড পড়া গেছে। ব্র্যান্ড পড়ার সিস্টেম (OCR) এই নামগুলো ইংরেজি ও বাংলায় চেনে। কোম্পানি বা উৎস খালি = এখনো নিশ্চিত নয়।", seenCat: "ধরন", seenCo: "কোম্পানি", seenOrigin: "উৎস", seenVideos: "যে ভিডিওতে দেখা গেছে", seenSearch: "ব্র্যান্ড, ধরন বা কোম্পানি খুঁজুন", seenAll: "সব", seenBd: "বাংলাদেশি", seenImp: "আমদানি করা",
     threshold: "যাচাই সীমা", thresholdD: "এর কম নিশ্চয়তার ফলাফল স্বয়ংক্রিয়ভাবে না ধরে যাচাই তালিকায় যায়। বেশি মানে ভুল অভিযোগ কম, হাতে কাজ বেশি।",
     blurMax: "ঝাপসা সীমা (Crete স্কোর)", blurMaxD: "এর বেশি স্কোরের ফ্রেম বাদ যায়। ০ মানে পরিষ্কার, ১ মানে পুরো ঝাপসা।", fps: "ফ্রেম স্যাম্পলিং", fpsD: "ঝাপসা ও একই ফ্রেম বাদ দেওয়ার আগে প্রতি সেকেন্ডে কতটি ফ্রেম নেওয়া হয়।",
     showVerdict: "মার্চেন্ডাইজারকে AI ফলাফল দেখান", showVerdictD: "বন্ধ থাকলে মার্চেন্ডাইজার শুধু গৃহীত বা আবার ভিডিও দেখবেন।",
@@ -740,7 +854,7 @@ const TX = {
 const S = {
   role: null, lang: "en", co: "nutricoco", view: "", device: "web",
   shop: null, frame: 0, sel: null, threshold: 0.85, showVerdict: true, fps: 4,
-  decisions: {}, finals: {}, log: [], visit: null, myExtra: [], actions: {}, queued: 0, ask: {},
+  decisions: {}, finals: {}, log: [], visit: null, myExtra: [], actions: {}, queued: 0, ask: {}, seen: {},
   companies: COMPANIES.slice(),
   users: [
     { name: "Rahim Uddin", role: "merch", co: "coke" }, { name: "Jamal Hossain", role: "merch", co: "coke" },
@@ -1095,6 +1209,70 @@ function fridgeSVG(shop, opt) {
   return s + "</svg>";
 }
 
+/* Real keyframes from our supermarket videos (scripts/make_dashboard_photos.py -> img/photos.js) with the real
+   detector boxes. Each sample shop is shown with one of our videos; the findings stay sample data. */
+function photoSet(shop) {
+  const P = window.SS_PHOTOS; if (!P) return null;
+  const list = (curCo().kind === "shelf" ? P.shelf : P.fridge) || [];
+  return list.length ? list[hashStr(shop.id + curCo().id) % list.length] : null;
+}
+function hasPhotos(shop) { const v = photoSet(shop); return !!(v && v.frames.length); }
+function evBoxes(v, i) {
+  const fr = v.frames[i]; if (!fr) return "";
+  const hits = (v.findings || []).filter(f => f.box && f.t === fr.t);
+  const same = (b, f) => Math.abs(b[0] - f.box[0]) < 0.002 && Math.abs(b[1] - f.box[1]) < 0.002;
+  return fr.boxes.map(b => { const hit = hits.some(f => same(b, f));
+    const x = (b[0] * 1000).toFixed(1), y = (b[1] * 1778).toFixed(1);
+    return '<rect class="pb' + (hit ? " hit" : "") + '" x="' + x + '" y="' + y + '" width="' + (b[2] * 1000).toFixed(1) + '" height="' + (b[3] * 1778).toFixed(1) + '"/>' +
+      (b[4] ? '<text class="pbl' + (hit ? " hit" : "") + '" x="' + x + '" y="' + Math.max(28, y - 6) + '">' + esc(b[4]) + "</text>" : ""); }).join("");
+}
+function evidenceView(shop, opt) {
+  const v = photoSet(shop);
+  if (!v || !v.frames.length) return fridgeSVG(shop, opt);
+  const i = Math.min(opt.frame || 0, v.frames.length - 1);
+  const fr = v.frames[i];
+  const media = v.mp4 && opt.video !== false
+    ? '<video id="evVideo" src="' + v.mp4 + '#t=' + fr.t + '" muted playsinline controls preload="metadata" data-kf="' + i + '"></video>'
+    : '<img src="' + fr.src + '" alt="' + esc(t("evidence") + " · " + v.video) + '">';
+  return '<figure class="photo-ev" style="margin:0 auto"><div class="evwrap">' + media + '<svg id="evOverlay" viewBox="0 0 1000 1778" preserveAspectRatio="none" aria-hidden="true">' + evBoxes(v, i) + "</svg></div>" +
+    '<figcaption class="cap"><span class="mono">' + esc(v.video.replace("VID-", "")) + '</span><span class="mono" id="evCap">' + d(fr.t.toFixed(1)) + " s · " + d(fr.boxes.length) + " " + t("products") + "</span></figcaption></figure>";
+}
+function evidenceStrip(shop) {
+  const v = photoSet(shop);
+  if (!v || !v.frames.length) return null;
+  return '<div class="thumbs" role="group" aria-label="' + t("frames") + '">' + v.frames.map((fr, i) => '<button data-act="frame" data-v="' + i + '" aria-pressed="' + (S.frame === i) + '"><img src="' + fr.src + '" alt=""><span class="mono">' + d(fr.t.toFixed(1)) + " s</span></button>").join("") + "</div>" +
+    '<p class="ev-note">' + t(v.mp4 ? "evNoteVid" : "evNote") + "</p>";
+}
+/* findings measured on this video (integrity + brands read by OCR), clickable to jump to the moment */
+function footagePanel(shop) {
+  const v = photoSet(shop); if (!v || !v.findings) return "";
+  const fs = v.findings;
+  const row = f => { const cls = f.severity === "critical" ? "bad" : "warn";
+    const txt = f.type === "competitor" ? t("ff_comp", { b: esc(f.brand), c: esc(f.company), o: esc(f.text.split(" paid for by ")[1] || "") }) : t("ff_integ", { x: esc(f.text) });
+    const kf = f.t === null ? -1 : v.frames.findIndex(x => x.t === f.t);
+    return '<div class="finding ' + cls + '"><div class="stripe"></div><div><div class="t"' + (kf >= 0 ? ' data-act="frame" data-v="' + kf + '"' : "") + ">" + txt + '</div><div class="meta">' + (f.t !== null ? '<span class="mono">' + d(f.t.toFixed(1)) + " s</span>" : "") + (f.shelf ? "<span>" + t("shelf", { n: d(f.shelf) }) + "</span>" : "") + '<span class="chip ' + cls + '">' + t(f.type === "competitor" ? "ff_ocr" : "ff_check") + "</span></div></div></div>"; };
+  const ok = '<div class="finding ok"><div class="stripe"></div><div><div class="t" style="cursor:default">' + t(v.owner ? "ff_none_owner" : "ff_none", { o: esc(v.owner || "") }) + "</div></div></div>";
+  const brands = v.brands && v.brands.length ? '<p class="small muted" style="margin:10px 0 0">' + t("ff_brands", { n: d(v.frames.length) }) + " " + v.brands.map(b => '<span class="chip plain">' + esc(b) + "</span>").join(" ") + "</p>" : "";
+  return '<section class="panel"><header><h2>' + t("ff_title") + '</h2><span class="chip ok">' + t("ff_real") + "</span></header>" + (fs.length ? fs.map(row).join("") : ok) + brands +
+    '<p class="small muted" style="margin:10px 0 0">' + t("ff_scope") + "</p></section>";
+}
+/* the video only shows boxes on a paused keyframe: boxes from one frame would not fit a moving picture */
+function bindEvidence() {
+  const vid = document.getElementById("evVideo"); if (!vid) return;
+  const shop = data(curCo()).shops.find(x => x.id === S.shop); const v = shop && photoSet(shop); if (!v) return;
+  const ov = document.getElementById("evOverlay"), cap = document.getElementById("evCap");
+  const sync = () => {
+    const k = v.frames.findIndex(fr => Math.abs(fr.t - vid.currentTime) < 0.3);
+    const show = vid.paused && k >= 0;
+    ov.style.opacity = show ? 1 : 0;
+    if (show && +vid.dataset.kf !== k) { vid.dataset.kf = k; ov.innerHTML = evBoxes(v, k); S.frame = k;
+      document.querySelectorAll(".thumbs button").forEach((b, j) => b.setAttribute("aria-pressed", j === k)); }
+    if (cap) cap.textContent = d(vid.currentTime.toFixed(1)) + " s" + (show ? " · " + d(v.frames[k].boxes.length) + " " + t("products") : " · " + t("evPlaying"));
+  };
+  ["timeupdate", "seeked", "pause", "play", "loadedmetadata"].forEach(e => vid.addEventListener(e, sync));
+  vid.addEventListener("loadedmetadata", () => { const fr = v.frames[S.frame] || v.frames[0]; vid.currentTime = fr.t; }, { once: true });
+}
+
 /* a Coco Fresh pudding cup (illustration, not the real pack design) */
 function cupSVG(x, y) {
   return '<path d="M' + (x + 3) + " " + (y + 5) + "h24l-2.5 30h-19z" + '" fill="#3D8B37"/>' +
@@ -1176,11 +1354,12 @@ function render() {
   else head += '<label class="sr" for="coSel" hidden>' + t("company") + '</label><select id="coSel" class="inp" data-act="co" aria-label="' + t("company") + '">' +
     S.companies.map(c => '<option value="' + c.id + '"' + (c.id === S.co ? " selected" : "") + ">" + esc(coName(c)) + "</option>").join("") + "</select>";
   head += '<span class="who-name small muted">' + esc(who) + '</span><button class="btn ghost" data-act="logout">' + t("logout") + "</button></div>";
-  const side = '<nav class="side" aria-label="Main">' + nav.map(([k, ic]) => '<button data-act="nav" data-v="' + k + '"' + (S.view === k ? ' aria-current="page"' : "") + ">" + icon(ic) + "<span>" + t(k) + (k === "review" && kpis().review ? ' <span class="chip warn">' + d(kpis().review) + "</span>" : "") + "</span></button>").join("") + "</nav>";
+  const side = '<nav class="side" aria-label="Main">' + nav.map(([k, ic]) => '<button data-act="nav" data-v="' + k + '"' + (S.view === k ? ' aria-current="page"' : "") + ">" + icon(ic) + "<span>" + t(k) + (k === "review" && kpis().review ? ' <span class="chip warn">' + d(kpis().review) + "</span>" : "") + "</span>" + (S.role === "auditor" && (k === "overview" || k === "shops") && recentUploads().length ? '<span class="newdot" title="' + esc(t("newUploads")) + '"></span>' : "") + "</button>").join("") + "</nav>";
   const tab = '<nav class="tabbar" aria-label="Main">' + nav.slice(0, 6).map(([k, ic]) => '<button data-act="nav" data-v="' + k + '"' + (S.view === k ? ' aria-current="page"' : "") + ">" + icon(ic) + "<span>" + t(k) + "</span></button>").join("") + "</nav>";
   app.innerHTML = head + '<div class="body">' + side + '<main class="' + (fresh ? "enter" : "") + '">' + renderView() + "</main></div>" + tab;
   if (fresh) countUp(app.querySelector("main"));
   mountMap();
+  bindEvidence();
 }
 
 function renderLogin() {
@@ -1191,7 +1370,7 @@ function renderLogin() {
     '<div class="opts"><div class="field"><label for="loginCo">' + t("company") + '</label><select id="loginCo" class="inp" data-act="co">' +
     S.companies.map(c => '<option value="' + c.id + '"' + (c.id === S.co ? " selected" : "") + ">" + esc(coName(c)) + "</option>").join("") + "</select></div></div></div>" +
     '<div class="live"><div class="bar-top"><span class="rec">' + t("liveScan") + '</span><span>' + esc(demoShop.fridge) + " · " + d("00:03.2") + "</span></div>" +
-    fridgeSVG(demoShop, { frame: null, sel: null, scan: true }) +
+    evidenceView(demoShop, { frame: 1, sel: null, scan: true, video: false }) +
     '<div class="readout"><div><span class="eyebrow">' + t(isShelf() ? "kpi_front" : "purity") + '</span><b data-count="' + Math.round(K.purity * 100) + '" data-suf="%">' + pct(K.purity) + '</b></div><div><span class="eyebrow">' + t(isShelf() ? "kpi_eye" : "sos") + '</span><b data-count="' + Math.round(K.sos * 100) + '" data-suf="%">' + pct(K.sos) + '</b></div><div><span class="eyebrow">' + t("needsReview") + '</span><b data-count="' + K.review + '">' + d(K.review) + "</b></div></div></div>" +
     '<div class="rolewrap"><div class="eyebrow">' + t("signInAs") + '</div><div class="roles">' +
     card("merch", "cam", L(REPS[0])) + card("auditor", "shield", "Nadia Rahman") + card("admin", "gear", "ShelfSense Admin") + "</div></div></div>";
@@ -1221,6 +1400,7 @@ VIEWS.overview = function () {
       kpi(t("oos"), P(K.oos), "%", t("oos_d")) + kpi(t("sos"), P(K.sos), "%", t("sos_d"))) +
     kpi(t("needsReview"), K.review, "", t("needsReview_d"), '<button data-act="nav" data-v="review">' + t("openQueue") + " →</button>", K.review ? "alert" : "") +
     "</div>" +
+    newPanel() +
     assistantPanel() +
     '<div class="grid2"><section class="panel"><header><h2>' + t("mapTitle") + '</h2><span class="small muted">' + t("mapD") + "</span></header>" + mapSlot("team", mapSVG(D.shops)) + mapLegend() +"</section>" +
     leaderPanel(D.shops) + "</div>" +
@@ -1415,10 +1595,29 @@ function payPanel(co, D) {
     tile(t("payTotal", { n: d(n) }), total) + tile(t("payHeld", { n: d(held.length) }), held.length * co.fee, held.length ? "alert" : "") + tile(t("payWait", { n: d(wait.length) }), wait.length * co.fee) +
     "</div></section>";
 }
+/* uploads the auditor has not opened yet: the merchandiser's videos from this session + two sample ones */
+const PAGE_T0 = Date.now();
+function recentUploads() {
+  const D = data(curCo()); const out = [];
+  S.myExtra.filter(v => !v.blur && v.at).forEach(v => { if (!out.some(x => x.s.id === v.shop)) out.push({ s: D.shops.find(x => x.id === v.shop), at: v.at }); });
+  [[0, 6], [2, 23]].forEach(([i, min]) => { const s = D.shops[i]; if (s && !out.some(x => x.s.id === s.id)) out.push({ s, at: PAGE_T0 - min * 60000, sample: true }); });
+  return out.filter(x => x.s && !S.seen[x.s.id]).sort((a, b) => b.at - a.at);
+}
+function newInfo(id) { return recentUploads().find(x => x.s.id === id) || null; }
+function minAgo(at) { return t("minAgo", { n: d(Math.max(1, Math.round((Date.now() - at) / 60000))) }); }
+function newPanel() {
+  const list = recentUploads();
+  const rows = list.map(x => { const v = photoSet(x.s); const img = v && v.frames[0] ? '<img src="' + v.frames[0].src + '" alt="">' : '<span></span>';
+    return '<div class="nrow" data-act="shop" data-v="' + x.s.id + '">' + img + '<div style="min-width:0"><strong><span class="newdot"></span>' + esc(L(x.s)) + '</strong><div class="small muted">' + esc(L(x.s, "a")) + " · " + esc(L(REPS[x.s.rep])) + '</div></div><span class="chip new">' + t("newChip") + " · " + minAgo(x.at) + "</span></div>"; }).join("");
+  return '<section class="panel"><header><h2>' + t("newUploads") + '</h2><span class="small muted">' + t("newUploadsP") + '</span></header><div class="newlist">' + (rows || '<div class="empty">' + t("noNew") + "</div>") + "</div></section>";
+}
 function shopTable(shops, title) {
+  const isNew = s => !!newInfo(s.id);
+  shops = shops.slice().sort((a, b) => isNew(b) - isNew(a));
   const rows = shops.map(s => {
     const r = finalRec(s); const fail = integrityFail(s);
-    return '<tr class="click" data-act="shop" data-v="' + s.id + '"><td><strong>' + esc(L(s)) + '</strong><div class="small muted">' + esc(L(s, "a")) + '</div></td><td class="mono small">' + s.fridge + '</td><td class="small">' + esc(L(REPS[s.rep])) + '</td><td class="small num">' + when(s.day, s.hm) + '</td><td class="r num">' + (fail ? "—" : isShelf() ? d(facingsOf(s)) + "/" + d(AGREED) : pct(purityOf(s))) + '</td><td class="r">' + (fail ? "—" : '<span class="chip ' + scoreCls(scoreParts(s).total) + ' num">' + d(scoreParts(s).total) + "</span>") + "</td><td>" + integChip(s) + "</td><td>" + recChip(r) + "</td></tr>";
+    const nw = newInfo(s.id);
+    return '<tr class="click' + (nw ? " is-new" : "") + '" data-act="shop" data-v="' + s.id + '"><td><strong>' + (nw ? '<span class="newdot" title="' + esc(t("newChip")) + '"></span>' : "") + esc(L(s)) + '</strong>' + (nw ? ' <span class="chip new">' + t("newChip") + " · " + minAgo(nw.at) + "</span>" : "") + '<div class="small muted">' + esc(L(s, "a")) + '</div></td><td class="mono small">' + s.fridge + '</td><td class="small">' + esc(L(REPS[s.rep])) + '</td><td class="small num">' + when(s.day, s.hm) + '</td><td class="r num">' + (fail ? "—" : isShelf() ? d(facingsOf(s)) + "/" + d(AGREED) : pct(purityOf(s))) + '</td><td class="r">' + (fail ? "—" : '<span class="chip ' + scoreCls(scoreParts(s).total) + ' num">' + d(scoreParts(s).total) + "</span>") + "</td><td>" + integChip(s) + "</td><td>" + recChip(r) + "</td></tr>";
   }).join("");
   return '<section class="panel"><header><h2>' + (title || t("shops")) + '</h2></header><div class="tablewrap"><table><thead><tr><th>' + t("shop") + "</th><th>" + t("fridge") + "</th><th>" + t("rep") + "</th><th>" + t("lastAudit") + '</th><th class="r">' + t(isShelf() ? "facingsCol" : "purityCol") + '</th><th class="r">' + t("scoreCol") + "</th><th>" + t("integrity") + "</th><th>" + t("action") + "</th></tr></thead><tbody>" + rows + "</tbody></table></div></section>";
 }
@@ -1440,7 +1639,7 @@ VIEWS.review = function () {
   const D = data(curCo()); const items = [];
   D.shops.forEach(s => s.f.forEach(f => { if (fStatus(s, f) === "review") items.push([s, f]); }));
   const list = items.length ? items.map(([s, f]) =>
-    '<div class="finding warn"><div class="stripe"></div><div><div class="t" data-act="openf" data-v="' + s.id + '" data-f="' + f.id + '">' + esc(fTitle(f)) + "</div>" +
+    '<div class="finding warn"><div class="stripe"></div><div><div class="t" data-act="openf" data-v="' + s.id + '" data-f="' + f.id + '">' + (newInfo(s.id) ? '<span class="newdot"></span>' : "") + esc(fTitle(f)) + (newInfo(s.id) ? ' <span class="chip new">' + t("newChip") + "</span>" : "") + "</div>" +
     '<div class="meta"><span>' + esc(L(s)) + " · " + esc(L(s, "a")) + '</span><span class="mono">' + s.fridge + "</span>" + (f.shelf !== null ? "<span>" + shelfLabel(f.shelf) + '</span><span class="mono">' + fTime(f) + "</span>" : "") + '<span class="mono">' + t("conf") + " " + d(f.conf.toFixed(2)) + "</span><span>" + esc(L(REPS[s.rep])) + "</span></div>" +
     '<div class="acts"><button class="btn primary" data-act="openf" data-v="' + s.id + '" data-f="' + f.id + '">' + t("reviewOpen") + '</button><button class="btn danger" data-act="dec" data-v="' + s.id + '" data-f="' + f.id + '" data-d="confirmed">' + t("confirm") + '</button><button class="btn" data-act="dec" data-v="' + s.id + '" data-f="' + f.id + '" data-d="overturned">' + t("overturn") + "</button></div></div></div>"
   ).join("") : '<div class="empty">' + t("reviewEmpty") + "</div>";
@@ -1494,7 +1693,8 @@ function auditView() {
   } else if (compOk) fl += '<div class="finding ok"><div class="stripe"></div><div><div class="t">' + t("f_clean", { co: esc(coName(co)) }) + "</div></div></div>";
   if (placementOk && co.kind !== "shelf") fl += '<div class="finding ok"><div class="stripe"></div><div><div class="t">' + t("f_okPlacement", { b: esc(co.brands[0]) }) + '</div><div class="meta"><span>' + shelfLabel(0) + "</span></div></div></div>";
   const ck = (ok, txt, sub, plan) => '<div class="check ' + (plan ? "plan" : ok ? "ok" : "bad") + '"><span class="ic">' + (plan ? "○" : ok ? "✓" : "✕") + "</span><span>" + txt + (sub ? '<span class="mono">' + sub + "</span>" : "") + "</span></div>";
-  const checks = ck(true, t("i_hash"), s.sha) +
+  const realV = photoSet(s);
+  const checks = ck(true, t("i_hash"), (realV && realV.sha256) || s.sha) +
     ck(s.integ.reused === null, s.integ.reused === null ? t("i_new") : t("i_reused", { d: when(s.integ.reused, "").replace(/, $/, "") })) +
     ck(s.integ.sticker, t("i_sticker", { id: s.fridge })) +
     ck(s.integ.coverage === 4, t("i_cov", { a: d(s.integ.coverage), b: d(4) })) +
@@ -1510,8 +1710,8 @@ function auditView() {
     '<div class="pagehead"><div><h1>' + esc(L(s)) + '</h1><p>' + esc(L(s, "a")) + ' · <span class="mono">' + s.fridge + "</span> · " + when(s.day, s.hm) + " · " + esc(L(REPS[s.rep])) + '</p></div><button class="btn" data-act="json" data-v="' + s.id + '">' + t("exportJson") + "</button></div>" +
     (fail ? '<div class="result bad"><span class="big">' + t("integrityFail") + "</span><span>" + t("integrityFailD") + '</span><div style="margin-top:6px">' + refilm + "</div></div>" : "") +
     scorePanel +
-    '<div class="grid-ev"><section class="panel"><header><h2>' + t("evidence") + '</h2><span class="small muted mono">' + d(frames.length) + " " + t("frames") + "</span></header>" + fridgeSVG(s, { frame: S.frame, sel: S.sel }) + strip + "</section>" +
-    '<section class="panel"><header><h2>' + t("findings") + "</h2></header>" + fl + "</section></div>" +
+    '<div class="grid-ev"><section class="panel"><header><h2>' + t("evidence") + '</h2><span class="small muted mono">' + d(frames.length) + " " + t("frames") + "</span></header>" + evidenceView(s, { frame: S.frame, sel: S.sel }) + (evidenceStrip(s) || strip) + "</section>" +
+    '<div style="display:flex;flex-direction:column;gap:18px;min-width:0">' + footagePanel(s) + '<section class="panel"><header><h2>' + t("findings") + "</h2>" + (hasPhotos(s) ? '<span class="chip plain">' + t("ff_sample") + "</span>" : "") + "</header>" + fl + "</section></div></div>" +
     '<section class="panel"><header><h2>' + t("integrity") + "</h2></header><div class=\"checks\">" + checks + "</div></section>" +
     askPanel(s) +
     '<section class="panel stampwrap"><div><div class="eyebrow">' + t("aiSuggests") + '</div><div style="margin-top:10px"><span class="stamp ' + sug + '">' + t(sug) + '</span></div></div><div><div class="eyebrow" style="margin-bottom:8px">' + t("decision") + '</div><div class="decide">' + decide + "</div></div></section>";
@@ -1657,8 +1857,24 @@ VIEWS.contracts = function () {
 };
 VIEWS.brands = function () {
   const rows = Object.keys(BRAND).filter(b => BRAND[b].owner).map(b => { const c = S.companies.find(x => x.id === BRAND[b].owner); return '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + BRAND[b].c + ';margin-right:8px"></span><strong>' + esc(b) + "</strong></td><td>" + (c ? esc(coName(c)) : "—") + "</td></tr>"; }).join("");
-  return '<div class="pagehead"><div><h1>' + t("brands") + "</h1><p>" + t("brandsP") + '</p></div></div><section class="panel"><div class="tablewrap"><table><thead><tr><th>' + t("brand") + "</th><th>" + t("owner") + "</th></tr></thead><tbody>" + rows + "</tbody></table></div></section>";
+  return '<div class="pagehead"><div><h1>' + t("brands") + "</h1><p>" + t("brandsP") + '</p></div></div><section class="panel"><div class="tablewrap"><table><thead><tr><th>' + t("brand") + "</th><th>" + t("owner") + "</th></tr></thead><tbody>" + rows + "</tbody></table></div></section>" + seenBrandsPanel();
 };
+function seenOrigin(o) { return /^bangladesh/i.test(o) ? "bd" : /^imported/i.test(o) ? "imp" : ""; }
+function seenBrandsPanel() {
+  if (typeof BRANDS_SEEN === "undefined" || !BRANDS_SEEN.length) return "";
+  const rows = BRANDS_SEEN.map(r => { const o = seenOrigin(r.o);
+    return '<tr data-seen="' + esc((r.b + " " + r.bn + " " + r.cat + " " + r.co).toLowerCase()) + '" data-origin="' + o + '"><td><strong>' + esc(r.b) + "</strong>" + (r.bn ? ' <span class="muted">' + esc(r.bn) + "</span>" : "") + "</td><td>" + esc(r.cat) + "</td><td>" + (r.co ? esc(r.co) : '<span class="muted">—</span>') + "</td><td>" + (o === "bd" ? t("seenBd") + (/bottled/i.test(r.o) ? ' <span class="small muted">(bottled)</span>' : "") : o === "imp" ? t("seenImp") : '<span class="muted">—</span>') + '</td><td class="small mono">' + esc(r.v) + "</td></tr>"; }).join("");
+  const btn = (k, lab) => '<button type="button" class="btn' + (k === "" ? " primary" : "") + '" data-seenfilter="' + k + '" onclick="seenFilter(this)">' + t(lab) + "</button>";
+  return '<section class="panel"><header><h2>' + t("seenH") + "</h2></header><p class=\"small muted\" style=\"margin:0 0 10px\">" + t("seenP", { n: d(BRANDS_SEEN.length) }) + '</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input id="seenQ" class="inp" style="flex:1;min-width:200px" placeholder="' + esc(t("seenSearch")) + '" oninput="seenFilter()">' + btn("", "seenAll") + btn("bd", "seenBd") + btn("imp", "seenImp") + "</div>" +
+    '<div class="tablewrap"><table id="seenTable"><thead><tr><th>' + t("brand") + "</th><th>" + t("seenCat") + "</th><th>" + t("seenCo") + "</th><th>" + t("seenOrigin") + "</th><th>" + t("seenVideos") + "</th></tr></thead><tbody>" + rows + "</tbody></table></div></section>";
+}
+function seenFilter(b) {
+  if (b) document.querySelectorAll("[data-seenfilter]").forEach(x => x.classList.toggle("primary", x === b));
+  const act = document.querySelector("[data-seenfilter].primary"); const o = act ? act.dataset.seenfilter : "";
+  const q = (document.getElementById("seenQ") || { value: "" }).value.trim().toLowerCase();
+  document.querySelectorAll("#seenTable tbody tr").forEach(tr => { tr.hidden = (q && !tr.dataset.seen.includes(q)) || (o && tr.dataset.origin !== o); });
+}
 VIEWS.settings = function () {
   return '<div class="pagehead"><div><h1>' + t("settings") + '</h1></div></div><section class="panel">' +
     '<div class="switch"><div style="flex:1;min-width:0"><strong>' + t("threshold") + ' <span class="mono chip acc">' + d(S.threshold.toFixed(2)) + "</span></strong><p>" + t("thresholdD") + '</p><input type="range" id="thr" min="0.5" max="0.99" step="0.01" value="' + S.threshold + '" data-act="thr" aria-label="' + t("threshold") + '"></div></div>' +
@@ -1709,7 +1925,8 @@ function runVisit() {
     if (v.stage >= 5) {
       clearInterval(timer);
       const blur = /blur/i.test(v.file || "");
-      S.myExtra.unshift({ shop: v.shop, blur });
+      S.myExtra.unshift({ shop: v.shop, blur, at: Date.now() });
+      delete S.seen[v.shop];                       // a new video makes the shop "new" again for the auditor
       const sh = data(curCo()).shops.find(s => s.id === v.shop);
       logIt("logVisit", { u: REPS[ME.merch].en, s: sh.en });
     }
@@ -1734,14 +1951,16 @@ document.addEventListener("click", e => {
   if (a === "login") { S.role = v; go(NAV[v][0][0]); return; }
   if (a === "logout") { S.role = null; S.view = ""; S.shop = null; render(); return; }
   if (a === "nav") { go(v); return; }
-  if (a === "shop") { S.view = "shops"; S.shop = v; S.frame = 0; S.sel = null; render(); document.getElementById("app").scrollTop = 0; return; }
+  if (a === "shop") { S.seen[v] = true; S.view = "shops"; S.shop = v; S.frame = 0; S.sel = null; render(); document.getElementById("app").scrollTop = 0; return; }
   if (a === "openf") {
     const s = data(curCo()).shops.find(x => x.id === v); const f = s.f.find(x => x.id === el.dataset.f);
-    S.view = "shops"; S.shop = v; S.sel = f.id;
+    S.seen[v] = true; S.view = "shops"; S.shop = v; S.sel = f.id;
     const fi = FRAMES.findIndex(x => x.shelf === f.shelf); S.frame = fi >= 0 ? fi : 0; render(); return;
   }
   if (a === "backshop") { S.shop = null; S.sel = null; render(); return; }
-  if (a === "frame") { S.frame = +v; render(); return; }
+  if (a === "frame") { S.frame = +v; const vid = document.getElementById("evVideo"); const sh = data(curCo()).shops.find(x => x.id === S.shop); const ps = sh && photoSet(sh);
+    if (vid && ps && ps.frames[+v]) { vid.pause(); vid.currentTime = ps.frames[+v].t; vid.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    render(); return; }
   if (a === "self") {
     const s = data(curCo()).shops.find(x => x.id === S.shop); const f = s.f.find(x => x.id === el.dataset.f);
     S.sel = f.id; const fi = FRAMES.findIndex(x => x.shelf === f.shelf); if (fi >= 0) S.frame = fi; render(); return;

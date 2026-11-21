@@ -50,7 +50,8 @@ def load_catalogue(path=CATALOGUE):
 
 
 def norm(text):
-    return re.sub(r"[^a-z0-9&+' ]+", " ", text.lower()).split()
+    # Bengali script (U+0980-U+09FF) is kept so that Bangla spellings in the catalogue ("পেপসি = pepsi") match
+    return re.sub(r"[^a-z0-9&+' ঀ-৿]+", " ", text.lower()).split()
 
 
 def match_brand(text, catalogue, cutoff=0.8):
@@ -76,6 +77,8 @@ def match_brand(text, catalogue, cutoff=0.8):
                     if abs(len(piece) - len(target)) > max(2, len(target) // 3):
                         continue
                     score = difflib.SequenceMatcher(None, piece, target).ratio()
+                    if target.endswith("'s") and piece == target[:-2]:   # the bare stem of a possessive brand
+                        score = 0.0          # is an everyday word: "best" (before) is not Best's, "doctor" not Doctor's
                 if score > best_score or (score == best_score and len(target) > len(best or "")):
                     best, best_score = brand, score
     return (best, best_score) if best_score >= cutoff else (None, best_score)
@@ -197,8 +200,9 @@ def score(args):
     src = OCR_OUT if args.source == "crops" else frame_ocr_path(args.scale)
     ocr = {r["crop"]: r for r in map(json.loads, src.read_text(encoding="utf-8").splitlines())}
     vlm = {}
-    if VLM_ANSWERS.exists():
-        for a in map(json.loads, VLM_ANSWERS.read_text(encoding="utf-8").splitlines()):
+    vlm_file = Path(args.vlm) if args.vlm else VLM_ANSWERS
+    if vlm_file.exists():
+        for a in map(json.loads, vlm_file.read_text(encoding="utf-8").splitlines()):
             if a["mode"] == "crop":
                 vlm[a["item"]] = vlm_brand(a["answer"])
 
@@ -241,7 +245,7 @@ def score(args):
         "note": "catalogue = brands expected in Bangladeshi shops incl. the imported juices seen in the test "
                 "videos; the old crop_vlm_eval catalogue held only the 24 test brands (upper bound)",
         "min_ocr_conf": args.min_conf, "cutoff": args.cutoff,
-        "ocr_source": src.name,
+        "ocr_source": src.name, "vlm_answers": vlm_file.name,
         "mean_ocr_seconds_per_crop": round(sum(r["seconds"] for r in ocr.values()) / max(len(ocr), 1), 2)
         if args.source == "crops" else None,
         "mean_ocr_seconds_per_frame": None if args.source == "crops" else round(
@@ -249,7 +253,7 @@ def score(args):
         "methods": {k: counts(p) for k, p in preds.items()},
     }
     out = ROOT / "data" / "results"
-    tag = "" if args.source == "crops" else f"_frames_x{args.scale:g}"
+    tag = ("" if args.source == "crops" else f"_frames_x{args.scale:g}") + (f"_{args.tag}" if args.tag else "")
     (out / f"crop_ocr_eval{tag}.json").write_text(json.dumps(result, indent=2))
     with open(out / f"crop_ocr_detail{tag}.csv", "w", newline="", encoding="utf-8") as f:
         wr = csv.DictWriter(f, fieldnames=list(detail[0]))
@@ -266,6 +270,8 @@ def main():
     ap.add_argument("--gpu", action="store_true", help="run OCR on the GPU (default CPU: the GPU is often training)")
     ap.add_argument("--min-conf", type=float, default=0.2, help="ignore OCR text below this confidence")
     ap.add_argument("--cutoff", type=float, default=0.8, help="minimum similarity to a catalogue spelling")
+    ap.add_argument("--vlm", help="score: other VLM answers file (default crop_vlm_answers.jsonl = Qwen2-VL on Kaggle-style GPU)")
+    ap.add_argument("--tag", default="", help="score: suffix for the output files")
     args = ap.parse_args()
     {"read": read, "frames": read_frames, "score": score}[args.step](args)
 

@@ -40,12 +40,13 @@ def main():
     ap.add_argument("--frames", default=str(ROOT / "data" / "frames"))
     ap.add_argument("--out", default=str(ROOT / "data" / "annotation_batch"))
     ap.add_argument("--per-video", type=int, default=2)
+    ap.add_argument("--only", help="only videos whose name contains this text, e.g. 20261114 for batch 2")
     args = ap.parse_args()
 
     out = Path(args.out)
     selection = []
     for m in csv.DictReader(open(args.manifest, encoding="utf-8")):
-        if m["split"] not in ("train", "test"):
+        if m["split"] not in ("train", "test") or (args.only and args.only not in m["video"]):
             continue
         frame_dir = Path(args.frames) / m["video"]
         log = list(csv.DictReader(open(frame_dir / "frames_log.csv", encoding="utf-8")))

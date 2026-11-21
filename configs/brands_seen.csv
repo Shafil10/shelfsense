@@ -1,0 +1,75 @@
+brand,bangla,category,company,origin,seen_in,ocr
+7up,সেভেন আপ,soft drinks,Transcom Beverages (PepsiCo bottler),Bangladesh (bottled),WA0115-0118,yes
+Pepsi,পেপসি,soft drinks,Transcom Beverages (PepsiCo bottler),Bangladesh (bottled),WA0115 WA0118,yes
+Mountain Dew,,soft drinks,Transcom Beverages (PepsiCo bottler),Bangladesh (bottled),WA0115-0118,yes
+Mirinda,মিরিন্ডা,soft drinks,Transcom Beverages (PepsiCo bottler),Bangladesh (bottled),WA0115 WA0117 WA0118,yes
+Coca-Cola,কোকা-কোলা,soft drinks,Coca-Cola Bangladesh,Bangladesh (bottled),WA0119 WA0120,yes
+Sprite,স্প্রাইট,soft drinks,Coca-Cola Bangladesh,Bangladesh (bottled),WA0119 WA0120,yes
+Fanta,ফান্টা,soft drinks,Coca-Cola Bangladesh,Bangladesh (bottled),WA0119 WA0120,yes
+Tipco,,juice,,imported,WA0121 WA0123,yes
+Malee,,juice,,imported,WA0121-0123,yes
+Chabaa,,juice,,imported,WA0121-0123,yes
+Cyprina,,juice,,imported,WA0121-0123,yes
+Latina,,juice,,imported,WA0121-0123,yes
+Stute,,juice,,imported,WA0121-0123,yes
+Nutrilife,,juice,,,WA0121 WA0123,yes
+Fontana,,juice,,,WA0122,yes
+Ruchi,রুচি,snacks / puffed rice / jam,Square Food & Beverage,Bangladesh,WA0124 WA0126 WA0134 WA0178,yes
+Pran,প্রাণ,puffed rice / sauce / jam,PRAN-RFL Group,Bangladesh,WA0125 WA0158 WA0166-0168 WA0173 WA0177,yes
+Teer,তীর,puffed rice,City Group,Bangladesh,WA0124 WA0126,yes
+Pure,,puffed rice / semai / vermicelli,,,WA0125 WA0132,no
+Kurkure,কুরকুরে,snacks,PepsiCo,,WA0127-0129,yes
+Lay's,,snacks,PepsiCo,,WA0127,yes
+Sun Chips,,snacks,,,WA0130,yes
+Bombay Sweets,বোম্বে সুইটস,snacks,Bombay Sweets & Co.,Bangladesh,WA0130 WA0134 WA0137,yes
+Mr. Twist,,snacks,,,WA0130,yes
+Nachoz,,snacks,,,WA0130,yes
+Alooz,,snacks,,,WA0130 WA0132,yes
+Slanty,,snacks,,,WA0130,yes
+Metro,,lachcha semai,,,WA0131,yes
+Pheni,,vermicelli,,,WA0133,yes
+Nut Walker,,nuts,,imported,WA0136 WA0138 WA0139 WA0141,yes
+Swiss Garden,,dried fruit,,imported,WA0136,yes
+Golden Garden,,dried fruit,,imported,WA0136 WA0139,yes
+Alesto,,nuts,,imported,WA0138 WA0141,yes
+Koh-Kae,,nuts,,imported,WA0139,yes
+Tong Garden,,nuts,,imported,WA0139,yes
+Mr. Noodles,মি. নুডলস,noodles,PRAN-RFL Group,Bangladesh,WA0140 WA0143 WA0147,yes
+Mama,,noodles,,imported,WA0140,yes
+Maggi,ম্যাগি,noodles,Nestlé Bangladesh,Bangladesh,WA0140 WA0142 WA0143,yes
+Eggy,,noodles,,,WA0140,yes
+Fresh,ফ্রেশ,noodles,Meghna Group,Bangladesh,WA0140,yes
+Doodles,,noodles,,,WA0142,yes
+Olympic,অলিম্পিক,noodles / biscuits,Olympic Industries,Bangladesh,WA0143,yes
+Buldak,,noodles / sauce,Samyang,imported,WA0144 WA0146 WA0160,yes
+Samyang,,noodles,Samyang,imported,WA0144 WA0146,yes
+Shin Ramyun,,noodles,Nongshim,imported,WA0145 WA0146,yes
+Neoguri,,noodles,Nongshim,imported,WA0145,yes
+Nongshim,,noodles,Nongshim,imported,WA0145 WA0146,yes
+Suree,,rice noodles,,imported,WA0147,yes
+Maepranom,,sauce,,imported,WA0149,yes
+Hellmann's,,sauce,,imported,WA0149,yes
+Heinz,,sauce,,imported,WA0149 WA0155 WA0162 WA0164 WA0166,yes
+Best's,,sauce / jam,,imported,WA0149 WA0155 WA0164 WA0171 WA0174 WA0179,yes
+Sajeeb,সজীব,sauce,Sajeeb Group,Bangladesh,WA0150,yes
+Ceylon Naturals,,vinegar,,imported,WA0151 WA0157,yes
+Bio Zhen,,vinegar,,imported,WA0151,yes
+Doctor's,,vinegar,,imported,WA0151 WA0152 WA0153,yes
+Bragg,,vinegar,,imported,WA0152-0154,yes
+Andrea Milano,,vinegar,,imported,WA0153,yes
+M. Busto,,vinegar,,imported,WA0153,yes
+Italiano,,vinegar,,imported,WA0154 WA0157,yes
+Mizkan,,vinegar,,imported,WA0157,yes
+Cerelac,,baby food,Nestlé Bangladesh,Bangladesh,WA0156,yes
+I am Organic,,baby food,,imported,WA0156,yes
+Tenten,,baby noodles,,imported,WA0156,yes
+Shezan,,sauce,,imported,WA0158,yes
+Life,,sauce,,imported,WA0159 WA0160 WA0161,no
+Kikkoman,,sauce,,imported,WA0160-0162,yes
+Chin-Su,,sauce,,imported,WA0163,yes
+Sriraja Panich,,sauce,,imported,WA0163,yes
+Thai Dragon,,sauce,,imported,WA0164,yes
+Tabasco,,sauce,,imported,WA0165,yes
+Choco Moo,,spread,,,WA0169 WA0176,yes
+Nocilla,,spread,,imported,WA0170 WA0176,yes
+St. Dalfour,,jam,,imported,WA0171-0175 WA0179,yes
