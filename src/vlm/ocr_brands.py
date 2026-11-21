@@ -77,6 +77,8 @@ def match_brand(text, catalogue, cutoff=0.8):
                     if abs(len(piece) - len(target)) > max(2, len(target) // 3):
                         continue
                     score = difflib.SequenceMatcher(None, piece, target).ratio()
+                    if len(target) <= 5 and len(piece) != len(target):   # short names: a misread letter is ok,
+                        score = 0.0       # an extra/missing one is not ("chatka" (Kurkure flavour) is not Chaka)
                     if target.endswith("'s") and piece == target[:-2]:   # the bare stem of a possessive brand
                         score = 0.0          # is an everyday word: "best" (before) is not Best's, "doctor" not Doctor's
                 if score > best_score or (score == best_score and len(target) > len(best or "")):
