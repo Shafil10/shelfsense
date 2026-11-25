@@ -43,21 +43,21 @@ first and asking the VLM only when OCR finds nothing gives the most correct answ
 OCR hit counts as a confirmed brand and a VLM-only answer is marked ``check by eye''. OCR fails on
 stylised logos (Coca-Cola, Fanta, A\&W) and on tiny print, and costs about 4\,s per crop on the CPU.
 
-\begin{table}[!t]
+\begin{table}[h]
 \centering
-\caption{Brand reading on 120 product crops (67 with a readable name).}
-\label{tab:r5-ocr}
 \begin{tabular}{lcc}
-\hline
+\toprule
 Method & Correct (of 67) & Wrong brand \\
-\hline
+\midrule
 VLM Qwen2-VL-2B (GPU, Report 4) + catalogue & 48 & 4 \\
 OCR + catalogue (CPU) & 18 & 0 \\
 OCR first, then Qwen2-VL-2B & 52 & 4 \\
 Local VLM Moondream 1.8B (Ollama) + catalogue & 39 & 5 \\
 OCR first, then Moondream & 44 & 4 \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{Brand reading on 120 product crops (67 with a readable name).}
+\label{tab:r5-ocr}
 \end{table}
 
 Two rules were added after false hits: brands whose names are everyday words on packs (``Pure'',
@@ -89,24 +89,24 @@ on our frames only (22--31~min each on our GTX~1650). Every training frame is al
 them on the 47 test frames, which come from videos never used for training, at the original quality
 and at simulated worse qualities.
 
-\begin{table}[!t]
+\begin{table}[h]
 \centering
-\caption{Product detection on our 47 test frames (AP50, input 1024; count error = mean absolute
-difference in products per frame, 22.9 true products per frame).}
-\label{tab:r5-detector}
 \begin{tabular}{llccccc}
-\hline
+\toprule
 Detector (nano) & Trained on & 576p (ours) & 216p & 360p + JPEG 20 & Motion blur & Count error \\
-\hline
+\midrule
 YOLOv8n (Report 4) & SKU-110K & 0.77 & 0.73 & 0.50 & 0.62 & 6.8 \\
 YOLOv8n close-up & SKU-110K + zoomed & \textbf{0.85} & 0.79 & 0.76 & 0.70 & 5.4 \\
 \textbf{YOLOv8n} & \textbf{our footage} & 0.81 & 0.78 & \textbf{0.78} & \textbf{0.77} & 5.3 \\
 YOLO11n & our footage & 0.79 & 0.77 & 0.74 & 0.77 & 5.0 \\
 YOLO26n & our footage & 0.79 & 0.78 & 0.75 & 0.78 & 5.3 \\
-\hline
+\midrule
 YOLOv8n (comparison only) & SKU-110K, then ours & 0.84 & 0.82 & 0.81 & 0.80 & 5.0 \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{Product detection on our 47 test frames (AP50, input 1024; count error = mean absolute
+difference in products per frame, 22.9 true products per frame).}
+\label{tab:r5-detector}
 \end{table}
 
 The YOLOv8n trained on our footage is the new default detector. It is the most stable model when the
@@ -126,21 +126,21 @@ GPUs under Windows, and OpenVINO is fastest on Intel's integrated GPU. A 15\,s v
 (60 frames) takes under 10\,s on the CPU alone. The input size matters more than the phone's
 resolution: at input 1024 even 216p video keeps most of the products, at input 320 recall falls to 0.53.
 
-\begin{table}[!t]
+\begin{table}[h]
 \centering
-\caption{Detector speed (median ms per frame, YOLOv8n, i7-8565U laptop).}
-\label{tab:r5-speed}
 \begin{tabular}{llcc}
-\hline
+\toprule
 Runtime & Device & Input 640 & Input 1024 \\
-\hline
+\midrule
 PyTorch & CPU & 56 & 142 \\
 ONNX Runtime & CPU & 47 & 127 \\
 OpenVINO & Intel UHD 620 (integrated) & 22 & 55 \\
 ONNX Runtime + DirectML & NVIDIA GTX 1650 & 15 & 30 \\
 PyTorch + CUDA & NVIDIA GTX 1650 & 17 & 31 \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{Detector speed (median ms per frame, YOLOv8n, i7-8565U laptop).}
+\label{tab:r5-speed}
 \end{table}
 
 \textbf{Only local models.} The brand-reading VLM needed a Kaggle GPU. It now runs on our PC through
@@ -160,22 +160,22 @@ is 0.98 (Table~\ref{tab:r5-reuse}). The check runs only when the pHash finds not
 five earlier audits with the closest pHashes: an audit with a cropped copy takes 4.5\,s, an honest one
 2.3--2.5\,s.
 
-\begin{table}[!t]
+\begin{table}[h]
 \centering
-\caption{Re-use check on altered copies and honest neighbouring clips.}
-\label{tab:r5-reuse}
 \begin{tabular}{lcc}
-\hline
+\toprule
  & pHash only (Report 4) & pHash + local features \\
-\hline
+\midrule
 Re-encoded copies (3 videos) & 3 / 3 & 3 / 3 \\
 Half-size copies (3 videos) & 3 / 3 & 3 / 3 \\
 10\% cropped copies (3 videos) & 0 / 3 & 3 / 3 \\
 Copied keyframes recognised & --- & 88 / 90 \\
 Honest neighbouring clips flagged (24 pairs) & 0 / 24 & 0 / 24 \\
 Honest keyframes flagged & --- & 0 / 255 \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{Re-use check on altered copies and honest neighbouring clips.}
+\label{tab:r5-reuse}
 \end{table}
 
 \subsubsection{System for NutriCoco}
@@ -185,14 +185,12 @@ delivery staff performance, stock and restocking, Pandamart purchase orders, res
 location sharing. Table~\ref{tab:r5-scope} shows how each requirement is covered. Only requirement~3 is
 part of the course topic; the others make the system usable for the partner.
 
-\begin{table}[!t]
+\begin{table}[h]
 \centering
-\caption{NutriCoco's requirements and their status (demo on the team's PC, sample data).}
-\label{tab:r5-scope}
 \begin{tabular}{p{0.30\linewidth}p{0.42\linewidth}p{0.20\linewidth}}
-\hline
+\toprule
 Requirement & What the system does & Status \\
-\hline
+\midrule
 1 Factory-to-shelf tracking & production $\rightarrow$ motorcycle $\rightarrow$ shop $\rightarrow$ fridge video & working \\
 2 Stock and restocking & factory and motorcycle stock, restock alerts & working \\
 3 AI placement and KPIs & cups vs.\ agreement, placement, before/after & waits for photos \\
@@ -201,8 +199,10 @@ Requirement & What the system does & Status \\
 6 Live location & live map, expiring share links, arrival alerts & app must be open \\
 7 Wholesale vs.\ reseller & customer types, separate prices & working \\
 8 Direct ordering & reseller ordering page with PIN & working \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{NutriCoco's requirements and their status (demo on the team's PC, sample data).}
+\label{tab:r5-scope}
 \end{table}
 
 A small server on our PC (Python's built-in HTTP server) receives videos, runs the audit pipeline in a
@@ -223,7 +223,7 @@ otherwise it is ``unclear'' and a person decides. It is tested on hand-made dete
 ``pending'' until the detector has a NutriCoco cup class. The audit chat runs Gemma~3 4B locally
 (29 of 30 checks on 10 English/Bangla questions about 3 real audits, never deciding payments).
 
-\begin{figure}[!t]
+\begin{figure}[h]
 \centering
 \includegraphics[width=0.32\linewidth]{figures/r5_field_app.png}\hfill
 \includegraphics[width=0.64\linewidth]{figures/r5_office_live.png}
@@ -262,13 +262,12 @@ map with shops, their check-in circles and the check-in feed (sample data).}
 \end{enumerate}
 
 \subsection{Individual contribution}
-\begin{table}[!h]
+\begin{table}[h]
 \centering
-\caption{Contribution summary.}
 \begin{tabular}{lll}
-\hline
+\toprule
 Task List & Member Assigned & Comments \\
-\hline
+\midrule
 Batch 2 frame extraction, train/test split & Syed Ashfaq Shafin & 64 videos, 18 test \\
 Label correction tool and 303 labelled frames & Syed Ashfaq Shafin & 8,763 boxes \\
 Server, login and rider app & Syed Ashfaq Shafin & English / Bangla \\
@@ -281,6 +280,7 @@ Audit assistant evaluation & Shafil Ahmed & 3 models \\
 Batch 2 recording and Bangladeshi brand list & Rutaba Adiba Rahman & 74 brands \\
 Re-use check for cropped copies & Rutaba Adiba Rahman & 9/9 copies, 0/24 false \\
 NutriCoco meeting, requirements and NDA & Rutaba Adiba Rahman & 9 requirements \\
-\hline
+\bottomrule
 \end{tabular}
+\caption{Contribution summary.}
 \end{table}
