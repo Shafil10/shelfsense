@@ -79,6 +79,7 @@ server:                    # mobile app back end (src/server/app.py): dashboard 
   device: cpu              # detector device; the GPU is left to the AI assistant (4 GB)
   location_ttl_sec: 600    # hide merchandiser positions older than this
   database: data/shelfsense.db
+  offline_brand_keyframes: 2  # after each audit, read brands (OCR) on this many keyframes in the background
 
 tracking:                  # delivery visits from GPS (src/server/db.py)
   utc_offset_hours: 6      # Bangladesh time: a "day" in reports runs from midnight to midnight local time
@@ -112,3 +113,10 @@ kpis:
   - share_of_shelf
   - planogram_compliance
   - price_tag_posm
+
+capture:                    # live recording only (feedback 2026-11-29: old or generated videos uploaded at the shop)
+  require_live: true        # riders can upload only videos recorded in the app after the server saw them at the shop
+  max_accuracy_m: 100       # GPS worse than this cannot start a recording (wait for a better fix)
+  clock_slack_sec: 5        # a video may be this much longer than the server-measured recording window
+  max_upload_delay_min: 120 # sent later than this after the recording started -> warning (offline at the shop?)
+  ticket_hours: 12          # unused tickets expire

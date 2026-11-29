@@ -106,7 +106,43 @@ class Store:
         self.jobs = queue.Queue()
         self.lock = threading.Lock()
         self.sessions, self.fails = {}, {}  # in memory: a server restart logs everyone out
+        self.tickets = {}  # live-capture tickets (start_capture), single use
         threading.Thread(target=self._worker, daemon=True).start()
+
+    def start_capture(self, staff_id, shop_id, lat, lon, acc):
+        """A rider may record a fridge video only after the SERVER has seen them inside the shop's circle.
+        Returns a single-use ticket with the server's time: the phone's own clock, file dates and a GPS position
+        sent with an upload can all be faked, the time this ticket was issued cannot. The upload must carry the
+        ticket, and a video longer than the time since the ticket was issued was made before (old or generated)."""
+        c = self.cfg.get("capture", {})
+        shop = self.db.shop(shop_id)
+        if not shop:
+            raise ValueError("unknown shop")
+        if acc is not None and acc > c.get("max_accuracy_m", 100):
+            raise ValueError(f"GPS too inaccurate ({acc:.0f} m): wait for a better position near the shop")
+        d = dist_m(lat, lon, shop["lat"], shop["lon"])
+        limit = shop["radius_m"] * self.cfg["tracking"]["checkout_factor"]
+        if d > limit:
+            raise ValueError(f"you are {d:.0f} m from {shop['name']}: recording is allowed only at the shop "
+                             f"(within {limit:.0f} m)")
+        tid = secrets.token_urlsafe(16)
+        t = {"ticket": tid, "staff_id": staff_id, "shop_id": shop_id, "issued_utc": now_utc(), "issued": time.time(),
+             "gps": {"lat": lat, "lon": lon, "accuracy_m": acc}, "distance_to_shop_m": round(d)}
+        with self.lock:
+            stale = [k for k, v in self.tickets.items() if time.time() - v["issued"] > c.get("ticket_hours", 12) * 3600]
+            for k in stale:
+                self.tickets.pop(k)
+            self.tickets[tid] = t
+        return {"ticket": tid, "server_time": t["issued_utc"], "distance_to_shop_m": t["distance_to_shop_m"]}
+
+    def use_ticket(self, tid, who, shop_id):
+        """The ticket of this upload (removed: single use), or None."""
+        with self.lock:
+            t = self.tickets.get(tid or "")
+            if not t or (who and who.get("role") == "staff" and t["staff_id"] != who.get("staff_id")) \
+                    or (shop_id and t["shop_id"] != shop_id):
+                return None
+            return self.tickets.pop(tid)
 
     def login(self, pin, client):
         """(who, token) for a valid PIN, (None, None) for a wrong one; PermissionError while locked out."""
@@ -159,6 +195,10 @@ class Store:
         if not ext:
             raise ValueError(f"not a video: {content_type}")
         shop = qs.get("shop", [""])[0]
+        shop_id = int(num(qs, "shop_id")) if num(qs, "shop_id") else None
+        ticket = self.use_ticket(qs.get("ticket", [""])[0], who, shop_id)
+        if (who or {}).get("role") == "staff" and self.cfg.get("capture", {}).get("require_live", True) and not ticket:
+            raise ValueError("only videos recorded live in the ShelfSense app at the shop are accepted")
         uid = datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3] + "-" + slug(shop)
         video = self.uploads / (uid + ext)
         left = length
@@ -178,6 +218,8 @@ class Store:
                 "captured_utc": qs.get("captured", [""])[0],
                 "source": "in_app" if qs.get("source", [""])[0] == "in_app" else "file",
                 "gps": {"lat": num(qs, "lat"), "lon": num(qs, "lon"), "accuracy_m": num(qs, "acc")}}
+        if ticket:  # the server's own record of when and where the recording started
+            meta["live"] = {k: ticket[k] for k in ("issued_utc", "gps", "distance_to_shop_m")}
         self.write_meta(meta)
         self.jobs.put(uid)
         return meta
@@ -219,6 +261,7 @@ class Store:
                                                               "source", "gps")}
                 self.location_check(report, meta)
                 self.age_check(report, meta)
+                self.live_check(report, meta)
                 report.setdefault("kpis", {})
                 self.agreement_check(report, meta)
                 flags = report["integrity"]["flags"]
@@ -229,9 +272,34 @@ class Store:
                 out.write_text(json.dumps(report, indent=1), encoding="utf-8")
                 meta.update(status="done", verdict=report["integrity"]["verdict"],
                             processing_sec=report.get("processing_sec"))
+                self.write_meta(meta)
+                self.offline_brands(out, report, meta)
             except Exception as e:  # a bad file must not stop the worker
                 meta.update(status="failed", error=f"{type(e).__name__}: {e}")
             self.write_meta(meta)
+
+    def offline_brands(self, out, report, meta):
+        """Offline step after the fast audit: brands read with OCR on the evidence keyframes (1-2 CPU minutes
+        per keyframe), saved into the same audit.json. The office never waits for a model: it opens the saved
+        result (the audit is "done" at once, brands follow a few minutes later, `brands_status`)."""
+        n = self.cfg["server"].get("offline_brand_keyframes", 0)
+        if not n or not report.get("keyframes") or self.run_audit != self._run_pipeline:
+            return
+        try:
+            from src.report.footage_findings import BrandReader, findings_for_audit
+            if not hasattr(self, "_reader"):
+                self._reader = BrandReader(gpu=False)
+            kfs = report["keyframes"]
+            pick = {kfs[round(i * (len(kfs) - 1) / max(1, n - 1))]["time_sec"] for i in range(min(n, len(kfs)))}
+            findings, brands = findings_for_audit(report, out.parent / "frames" / Path(meta["video"]).stem,
+                                                  reader=self._reader, keyframe_times=pick)
+            report["brands"] = {"method": "OCR + brand catalogue (never named a wrong brand in our test)",
+                                "keyframes": {str(t): sorted({b for b in bs if b}) for t, bs in brands.items()}}
+            meta["brands_status"] = "done"
+        except Exception as e:  # brands are extra: the audit itself stays valid
+            report["brands"] = {"error": f"{type(e).__name__}: {e}"}
+            meta["brands_status"] = "failed"
+        out.write_text(json.dumps(report, indent=1), encoding="utf-8")
 
     def location_check(self, report, meta):
         """Was the video filmed at the shop it is for? Adds the distance and, when far or unknown, a flag."""
@@ -262,6 +330,33 @@ class Store:
         if hours > self.cfg["tracking"]["video_max_age_hours"]:
             report["integrity"]["flags"].append({"check": "recording_time", "severity": "warning",
                                                  "detail": f"recorded {hours:.0f} h before it was sent"})
+
+    def live_check(self, report, meta):
+        """Videos with a live-capture ticket: compare the video with the SERVER's clock. A clip cannot be longer
+        than the time between the ticket (recording start, rider at the shop) and its arrival; if it is, it was
+        recorded before the rider stood at the shop (an old video, or one made on a computer)."""
+        live, flags = meta.get("live"), report["integrity"]["flags"]
+        if not live:
+            if not meta.get("staff_id"):  # an office upload (team footage, tests): no rider to check
+                return
+            flags.append({"check": "live_capture", "severity": "warning",
+                          "detail": "not recorded live in the app at the shop: time, date and place cannot be verified"})
+            return
+        report["capture"]["live"] = live
+        dur = (report.get("video") or {}).get("duration_sec")
+        try:
+            window = (datetime.fromisoformat(meta["received_utc"]) - datetime.fromisoformat(live["issued_utc"])).total_seconds()
+        except (KeyError, ValueError):
+            return
+        report["capture"]["seconds_ticket_to_upload"] = round(window)
+        c = self.cfg.get("capture", {})
+        if dur and dur > window + c.get("clock_slack_sec", 5):
+            flags.append({"check": "live_capture", "severity": "critical",
+                          "detail": f"the video is {dur:.0f} s long but recording could only start {window:.0f} s before it "
+                                    "arrived: it was made before the rider was at the shop"})
+        if window > c.get("max_upload_delay_min", 120) * 60:
+            flags.append({"check": "live_capture", "severity": "warning",
+                          "detail": f"sent {window / 60:.0f} min after the recording started (no internet at the shop?)"})
 
     def report(self, uid):
         meta = self.read_meta(uid)
@@ -349,6 +444,7 @@ def make_handler(store, site=SITE):
             if who["role"] == "reseller":
                 return (method, path) in {("GET", "/api/products"), ("GET", "/api/orders"), ("POST", "/api/orders")}
             return ((method, path) in {("GET", "/api/shops"), ("POST", "/api/locations"), ("POST", "/api/audits"),
+                                       ("POST", "/api/capture/start"),
                                        ("GET", "/api/audits"), ("POST", "/api/ask"), ("GET", "/api/products"),
                                        ("GET", "/api/deliveries"), ("POST", "/api/deliveries"), ("GET", "/api/orders"),
                                        ("GET", "/api/pos"), ("GET", "/api/my-stock")}
@@ -501,6 +597,12 @@ def make_handler(store, site=SITE):
                                              parse_qs(url.query), who)
                     return self.send_json({"id": meta["id"], "status": meta["status"]}, 202)
                 db = store.db
+                if url.path == "/api/capture/start":
+                    d = self.read_json()
+                    if who["role"] != "staff":
+                        raise ValueError("live recording is for riders: log in with a rider's PIN")
+                    return self.send_json(store.start_capture(who["staff_id"], int(d["shop_id"]), float(d["lat"]), float(d["lon"]),
+                                                              float(d["acc"]) if d.get("acc") is not None else None), 201)
                 if url.path == "/api/locations":
                     d = self.read_json()
                     lat, lon = float(d["lat"]), float(d["lon"])

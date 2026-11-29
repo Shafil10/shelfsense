@@ -70,7 +70,7 @@ const TX = {
     checkedOut: "Checked out of {s}", logIn: "{t} · Checked in at {s}", logOut: "{t} · Checked out of {s}", noGps: "This phone's browser has no GPS access.",
     officeNote: "Tracking and automatic check-in are for riders. Log in with a rider's PIN to test them. The office view is at /office/.",
     video: "Fridge video", videoHint: "Film the whole fridge slowly from top to bottom, about 1 m away, 15-30 s.",
-    recordApp: "Record in app", chooseFile: "Use the phone camera / a file", tooBig: "Video is too large (max 300 MB). Record a shorter one.",
+    recordApp: "Record in app", liveOnly: "Only live recordings made here at the shop can be sent (no gallery videos). Internet and GPS are needed to start.", noCamera: "This phone cannot record in the app. Use Chrome on Android or Safari on iPhone.", needGps: "No GPS position: turn on location and try again at the shop.", needNet: "No internet: a recording can only start online (the server notes the time and place).", checking: "Checking that you are at the shop...", chooseFile: "Use the phone camera / a file", tooBig: "Video is too large (max 300 MB). Record a shorter one.",
     camHint: "Hold the phone upright, about 1 m from the fridge. Move slowly from the top shelf to the bottom.", cancel: "Cancel", camFail: "The camera could not start: {e}",
     outbox: "Waiting to send", outboxHint: "No connection. These are sent automatically when the internet is back.", sendNow: "Send now",
     videosN: "{n} video(s)", pointsN: "{n} GPS point(s)", uploading: "Sending video {p}%", mine: "My videos today", none: "No videos yet today.",
@@ -90,7 +90,7 @@ const TX = {
     checkedOut: "{s} থেকে চেক-আউট হয়েছে", logIn: "{t} · {s}-এ চেক-ইন", logOut: "{t} · {s} থেকে চেক-আউট", noGps: "এই ফোনের ব্রাউজারে GPS নেই।",
     officeNote: "ট্র্যাকিং ও স্বয়ংক্রিয় চেক-ইন শুধু রাইডারদের জন্য। পরীক্ষা করতে রাইডারের পিন দিয়ে লগ ইন করুন। অফিসের পাতা /office/-এ।",
     video: "ফ্রিজের ভিডিও", videoHint: "প্রায় ১ মিটার দূর থেকে উপর থেকে নিচ পর্যন্ত পুরো ফ্রিজ ধীরে ধীরে ভিডিও করুন, ১৫-৩০ সেকেন্ড।",
-    recordApp: "অ্যাপে ভিডিও করুন", chooseFile: "ফোনের ক্যামেরা / ফাইল", tooBig: "ভিডিওটি অনেক বড় (সর্বোচ্চ ৩০০ MB)। ছোট ভিডিও করুন।",
+    recordApp: "অ্যাপে ভিডিও করুন", liveOnly: "শুধু দোকানে দাঁড়িয়ে অ্যাপে করা লাইভ ভিডিও পাঠানো যাবে (গ্যালারির ভিডিও নয়)। শুরু করতে ইন্টারনেট ও জিপিএস লাগবে।", noCamera: "এই ফোনে অ্যাপে ভিডিও করা যায় না। অ্যান্ড্রয়েডে Chrome বা আইফোনে Safari ব্যবহার করুন।", needGps: "জিপিএস অবস্থান পাওয়া যায়নি: লোকেশন চালু করে দোকানে আবার চেষ্টা করুন।", needNet: "ইন্টারনেট নেই: রেকর্ডিং শুধু অনলাইনে শুরু করা যায় (সার্ভার সময় ও জায়গা লিখে রাখে)।", checking: "আপনি দোকানে আছেন কিনা দেখা হচ্ছে...", chooseFile: "ফোনের ক্যামেরা / ফাইল", tooBig: "ভিডিওটি অনেক বড় (সর্বোচ্চ ৩০০ MB)। ছোট ভিডিও করুন।",
     camHint: "ফোন সোজা করে ফ্রিজ থেকে প্রায় ১ মিটার দূরে ধরুন। উপরের তাক থেকে নিচের তাক পর্যন্ত ধীরে ধীরে নামুন।", cancel: "বাতিল", camFail: "ক্যামেরা চালু হয়নি: {e}",
     outbox: "পাঠানোর অপেক্ষায়", outboxHint: "ইন্টারনেট নেই। সংযোগ ফিরলে এগুলো নিজে থেকেই পাঠানো হবে।", sendNow: "এখন পাঠান",
     videosN: "{n}টি ভিডিও", pointsN: "{n}টি GPS পয়েন্ট", uploading: "ভিডিও পাঠানো হচ্ছে {p}%", mine: "আজকের আমার ভিডিও", none: "আজ এখনো কোনো ভিডিও নেই।",
@@ -219,8 +219,8 @@ function render() {
       '<p class="muted" id="fix">' + fixText() + '</p><p id="here">' + hereText() + '</p><div class="log" id="log">' + logHtml() + "</div></section>") +
     '<section class="card"><h2>' + t("video") + '</h2><p class="muted">' + t("videoHint") + "</p>" +
     '<select id="shop">' + opts + "</select>" +
-    (canRecord ? '<button class="primary" id="record">' + t("recordApp") + "</button>" : "") +
-    '<label class="btn' + (canRecord ? "" : " primary") + '" for="vid">' + t("chooseFile") + '</label><input id="vid" type="file" accept="video/*" capture="environment" hidden></section>' +
+    (canRecord ? '<button class="primary" id="record">' + t("recordApp") + "</button>" : '<p class="muted">' + t("noCamera") + "</p>") +
+    '<p class="muted small">' + t("liveOnly") + "</p></section>" +
     (S.me.role === "staff" && S.products.length ? deliveryHtml() : "") +
     '<div id="outbox">' + outboxHtml() + "</div>" +
     '<section class="card"><h2>' + t("mine") + '</h2><div id="mine" class="log" style="max-height:none">' + mineHtml() + "</div></section>";
@@ -360,10 +360,10 @@ document.addEventListener("visibilitychange", async () => {  // the screen lock 
 });
 
 /* ---------- fridge videos: every video goes through the outbox, so nothing is lost without a connection ---------- */
-async function queueVideo(blob, source, captured) {
+async function queueVideo(blob, source, captured, ticket, shopId) {
   if (blob.size > 300e6) return toast(t("tooBig"));
-  const shop = +$("shop").value;
-  const query = { shop: shopName(shop), shop_id: shop, source, captured: new Date(captured).toISOString() };
+  const shop = shopId || +$("shop").value;
+  const query = { shop: shopName(shop), shop_id: shop, source, captured: new Date(captured).toISOString(), ticket: ticket || "" };
   if (S.fix && Date.now() - S.fix.t < 120000) Object.assign(query, { lat: S.fix.lat, lon: S.fix.lon, acc: S.fix.acc });
   else {  // not tracking: take one fresh position for this video
     // our own 8 s limit: the browser's timeout only starts after the rider answers the permission question
@@ -379,12 +379,27 @@ async function queueVideo(blob, source, captured) {
   if (!navigator.onLine) toast(t("savedOffline"));
   flush();
 }
-document.addEventListener("change", e => {
-  if (e.target.id === "vid" && e.target.files[0]) { const f = e.target.files[0]; queueVideo(f, "file", f.lastModified || Date.now()); e.target.value = ""; }
-});
+/* Live capture ticket: the server checks that the rider stands at the shop (GPS inside its circle) and notes
+   the start time on its own clock. Without a ticket the server refuses the upload, so a video from the gallery,
+   an old one or one made on a computer cannot be sent. Needs internet at the start of the recording. */
+async function captureTicket(shop) {
+  const p = await new Promise(ok => {
+    setTimeout(() => ok(null), 10000);
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    else ok(null);
+  });
+  if (!p) throw new Error(t("needGps"));
+  if (!navigator.onLine) throw new Error(t("needNet"));
+  const r = await api("/api/capture/start", { method: "POST", body: JSON.stringify({ shop_id: shop, lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }) });
+  return r.ticket;
+}
 
 /* In-app camera: live recording only (no gallery), 720p to keep files small (about 5-10 MB for 30 s). */
 async function openCamera() {
+  const shopId = +$("shop").value;
+  let ticket;
+  toast(t("checking"));
+  try { ticket = await captureTicket(shopId); } catch (e) { return toast(e.message); }
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
@@ -400,7 +415,7 @@ async function openCamera() {
     if (rec && rec.state === "recording") return rec.stop();
     chunks = []; rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 2_500_000 } : { videoBitsPerSecond: 2_500_000 });
     rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
-    rec.onstop = () => { const blob = new Blob(chunks, { type: (rec.mimeType || type || "video/webm").split(";")[0] }); close(); queueVideo(blob, "in_app", started); };
+    rec.onstop = () => { const blob = new Blob(chunks, { type: (rec.mimeType || type || "video/webm").split(";")[0] }); close(); queueVideo(blob, "in_app", started, ticket, shopId); };
     rec.start(1000); started = Date.now(); $("recBtn").classList.add("on");
     timer = setInterval(() => {
       const s = Math.floor((Date.now() - started) / 1000);

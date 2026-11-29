@@ -33,7 +33,8 @@ def fake_audit(video):
         return {"video": {"file": video.name}, "pipeline": {"classes": ["nutricoco_cup", "other_product"]},
                 "integrity": {"verdict": "ok", "flags": []}, "summary": {"keyframes": 1}, "kpis": {},
                 "keyframes": [{"time_sec": 1.0, "evidence": "evidence/a.jpg", "boxes": boxes}], "processing_sec": 0.1}
-    return {"video": {"file": video.name}, "integrity": {"verdict": "ok", "flags": []}, "summary": {"keyframes": 3},
+    dur = 600.0 if data == b"long" else 2.0  # b"long": a 10-minute clip
+    return {"video": {"file": video.name, "duration_sec": dur}, "integrity": {"verdict": "ok", "flags": []}, "summary": {"keyframes": 3},
             "kpis": {}, "keyframes": [], "processing_sec": 0.1}
 
 
@@ -138,7 +139,9 @@ def test_login_required_and_roles(server):
     _, locs = call(f"{base}/api/locations")
     assert [p["name"] for p in locs] == ["Rahim Uddin"]
     # staff see only their own uploads
-    _, up = call(f"{base}/api/audits?shop=a", b"video", "video/mp4", op=rahim)
+    assert call(f"{base}/api/audits?shop=a", b"video", "video/mp4", op=rahim)[0] == 400   # no live ticket
+    _, tk = post(f"{base}/api/capture/start", {"shop_id": r["visit_shop_id"], "lat": 23.8069, "lon": 90.3687, "acc": 5}, op=rahim)
+    _, up = call(f"{base}/api/audits?shop=a&shop_id={r['visit_shop_id']}&ticket={tk['ticket']}", b"video", "video/mp4", op=rahim)
     wait_done(base, up["id"])
     _, office_up = call(f"{base}/api/audits?shop=b", b"video", "video/mp4")
     assert [m["id"] for m in call(f"{base}/api/audits", op=rahim)[1]] == [up["id"]]
@@ -209,18 +212,40 @@ def test_offline_points_and_old_videos(server):
     old = (now - timedelta(days=2)).isoformat()
     assert post(f"{base}/api/locations", {"lat": s["lat"], "lon": s["lon"], "t": old}, op=rahim)[0] == 400
     assert post(f"{base}/api/locations", {"lat": s["lat"], "lon": s["lon"], "t": "2026-11-09T10:00:00"}, op=rahim)[0] == 400
-    # a video recorded 10 h before it was sent gets a warning; one recorded in the app just now does not
+    # riders can send only live recordings: a file (gallery, old, generated) has no ticket and is refused
     near = f"shop_id={s['id']}&lat={s['lat']}&lon={s['lon']}&acc=5"
     q_old = urllib.parse.urlencode({"captured": (now - timedelta(hours=10)).isoformat()})
-    _, up = call(f"{base}/api/audits?{near}&source=file&{q_old}", b"video", "video/mp4", op=rahim)
-    meta = wait_done(base, up["id"])
-    assert meta["report"]["integrity"]["verdict"] == "review" and meta["source"] == "file"
-    assert [f["check"] for f in meta["report"]["integrity"]["flags"]] == ["recording_time"]
-    q_new = urllib.parse.urlencode({"captured": now.isoformat()})
+    code, body = call(f"{base}/api/audits?{near}&source=file&{q_old}", b"video", "video/mp4", op=rahim)
+    assert code == 400 and "live" in body["error"]
+    tk = post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"], "lon": s["lon"], "acc": 5}, op=rahim)[1]["ticket"]
+    q_new = urllib.parse.urlencode({"captured": now.isoformat(), "ticket": tk})
     _, up = call(f"{base}/api/audits?{near}&source=in_app&{q_new}", b"video", "video/webm", op=rahim)
     meta = wait_done(base, up["id"])
     assert meta["report"]["integrity"]["verdict"] == "ok" and meta["report"]["capture"]["source"] == "in_app"
-    assert meta["video"].endswith(".webm")
+    assert meta["video"].endswith(".webm") and "issued_utc" in meta["report"]["capture"]["live"]
+    # a ticket works once only
+    assert call(f"{base}/api/audits?{near}&{q_new}", b"video", "video/mp4", op=rahim)[0] == 400
+
+
+def test_live_capture_ticket(server):
+    base, _ = server
+    _, rahim = login(base, PINS["Rahim Uddin"])
+    _, shops = call(f"{base}/api/shops", op=rahim)
+    s, other = shops[0], shops[1]
+    # recording can start only at the shop (inside its circle x checkout factor) and with a usable GPS fix
+    code, body = post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"] + 0.01, "lon": s["lon"]}, op=rahim)
+    assert code == 400 and "only at the shop" in body["error"]
+    assert post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"], "lon": s["lon"], "acc": 500}, op=rahim)[0] == 400
+    assert post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"], "lon": s["lon"]})[0] == 400   # office: no rider
+    tk = post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"], "lon": s["lon"], "acc": 8}, op=rahim)[1]["ticket"]
+    # the ticket belongs to that shop: it cannot be used for another one
+    assert call(f"{base}/api/audits?shop_id={other['id']}&ticket={tk}", b"video", "video/mp4", op=rahim)[0] == 400
+    # a 10-minute video sent a second after the recording "started" was made before: critical
+    tk = post(f"{base}/api/capture/start", {"shop_id": s["id"], "lat": s["lat"], "lon": s["lon"], "acc": 8}, op=rahim)[1]["ticket"]
+    _, up = call(f"{base}/api/audits?shop_id={s['id']}&lat={s['lat']}&lon={s['lon']}&ticket={tk}", b"long", "video/mp4", op=rahim)
+    meta = wait_done(base, up["id"])
+    assert meta["report"]["integrity"]["verdict"] == "re-audit"
+    assert [f["check"] for f in meta["report"]["integrity"]["flags"]] == ["live_capture"]
 
 
 def test_business_roles(server):
