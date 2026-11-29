@@ -900,7 +900,7 @@ function data(co) {
   if (CACHE[co.id]) return CACHE[co.id];
   const r = rng(hashStr(co.id));
   const own = co.brands;
-  if (co.kind === "shelf") return (CACHE[co.id] = withGps(shelfData(co, r), r));
+  if (co.kind === "shelf") return (CACHE[co.id] = realFootage(withGps(shelfData(co, r), r), co));
   const shops = SHOPS.map((s, i) => {
     const rival = co.rivals[i % co.rivals.length];
     const slots = [];
@@ -930,8 +930,24 @@ function data(co) {
   });
   const trendBase = [];
   for (let w = 0; w < 7; w++) trendBase.push(0.68 + r() * 0.2);
-  CACHE[co.id] = withGps({ shops, trendBase, avoided: 9 + Math.floor(r() * 10) }, r);
+  CACHE[co.id] = realFootage(withGps({ shops, trendBase, avoided: 9 + Math.floor(r() * 10) }, r), co);
   return CACHE[co.id];
+}
+/* A shop shown with one of OUR real videos must never carry made-up findings about that video: an auditor
+   would see a "Pepsi" finding next to footage that shows no Pepsi (feedback 2026-11-29, Sonali Store).
+   For those shops the sample findings, gaps and rival products are removed and the findings measured on the
+   video itself (brands read by OCR / recognised by the brand model, integrity flags) take their place. */
+function realFootage(D, co) {
+  D.shops.forEach(s => {
+    const v = photoSetFor(s, co); if (!v) return;
+    const own = co.brands[0];
+    s.slots = s.slots.map(row => row.map(b => (b && ownerOf(b) === co.id) ? b : own));
+    s.integ.coverage = 4; s.integ.reused = null;
+    s.f = (v.findings || []).filter(f => f.type === "competitor").map((f, k) => ({
+      id: "r" + k, type: "competitor", brand: f.brand, shelf: null, slot: [], conf: f.conf || 0.9, real: true, t: f.t }));
+    if (s.f.length) s.f.forEach(f => { const row = s.slots[0]; row[Math.min(row.length - 1, s.f.indexOf(f))] = f.brand; });
+  });
+  return D;
 }
 /* GPS distance of the check-in from the shop, in metres (demo values; a reused video was "filmed" 2.4 km away) */
 function withGps(D, r) {
@@ -1218,10 +1234,11 @@ function fridgeSVG(shop, opt) {
 
 /* Real keyframes from our supermarket videos (scripts/make_dashboard_photos.py -> img/photos.js) with the real
    detector boxes. Each sample shop is shown with one of our videos; the findings stay sample data. */
-function photoSet(shop) {
+function photoSet(shop) { return photoSetFor(shop, curCo()); }
+function photoSetFor(shop, co) {
   const P = window.SS_PHOTOS; if (!P) return null;
-  const list = (curCo().kind === "shelf" ? P.shelf : P.fridge) || [];
-  return list.length ? list[hashStr(shop.id + curCo().id) % list.length] : null;
+  const list = (co.kind === "shelf" ? P.shelf : P.fridge) || [];
+  return list.length ? list[hashStr(shop.id + co.id) % list.length] : null;
 }
 function hasPhotos(shop) { const v = photoSet(shop); return !!(v && v.frames.length); }
 function evBoxes(v, i) {
@@ -1718,7 +1735,7 @@ function auditView() {
     (fail ? '<div class="result bad"><span class="big">' + t("integrityFail") + "</span><span>" + t("integrityFailD") + '</span><div style="margin-top:6px">' + refilm + "</div></div>" : "") +
     scorePanel +
     '<div class="grid-ev"><section class="panel"><header><h2>' + t("evidence") + '</h2><span class="small muted mono">' + d(frames.length) + " " + t("frames") + "</span></header>" + evidenceView(s, { frame: S.frame, sel: S.sel }) + (evidenceStrip(s) || strip) + "</section>" +
-    '<div style="display:flex;flex-direction:column;gap:18px;min-width:0">' + footagePanel(s) + '<section class="panel"><header><h2>' + t("findings") + "</h2>" + (hasPhotos(s) ? '<span class="chip plain">' + t("ff_sample") + "</span>" : "") + "</header>" + fl + "</section></div></div>" +
+    '<div style="display:flex;flex-direction:column;gap:18px;min-width:0">' + footagePanel(s) + '<section class="panel"><header><h2>' + t("findings") + "</h2>" + (hasPhotos(s) ? '<span class="chip ok">' + t("ff_real") + "</span>" : "") + "</header>" + fl + "</section></div></div>" +
     '<section class="panel"><header><h2>' + t("integrity") + "</h2></header><div class=\"checks\">" + checks + "</div></section>" +
     askPanel(s) +
     '<section class="panel stampwrap"><div><div class="eyebrow">' + t("aiSuggests") + '</div><div style="margin-top:10px"><span class="stamp ' + sug + '">' + t(sug) + '</span></div></div><div><div class="eyebrow" style="margin-bottom:8px">' + t("decision") + '</div><div class="decide">' + decide + "</div></div></section>";
