@@ -188,6 +188,94 @@ def classify_cups(frame, boxes, cup_model, cup_i, threshold, device="cpu", min_s
     return n
 
 
+def holes(intervals, lo, hi):
+    """Uncovered stretches of [lo, hi] given covered intervals."""
+    out, x = [], lo
+    for a, b in sorted(intervals):
+        if a > x:
+            out.append((x, a))
+        x = max(x, b)
+    return out
+
+
+def frame_candidates(boxes, w, h, min_rel=0.5):
+    """Holes between the products of each shelf: per shelf (shelf_rows) the union of the boxes' x-ranges; every hole
+    at least `min_rel` x the shelf's median product width (and >= 12 px), as tall as the shelf (median top .. median
+    bottom). Only between products: what lies beyond the first and last product is unknown (shelf end, next aisle).
+    Returns [x1, y1, x2, y2, shelf_index]."""
+    rows = shelf_rows(boxes)
+    cands = []
+    for s in sorted(set(rows)):
+        bs = [b for b, r in zip(boxes, rows) if r == s]
+        if len(bs) < 2:
+            continue
+        mw = statistics.median(b[2] - b[0] for b in bs)
+        top = statistics.median(b[1] for b in bs)
+        bot = statistics.median(b[3] for b in bs)
+        lo, hi = min(b[0] for b in bs), max(b[2] for b in bs)
+        for a, b in holes([(x[0], x[2]) for x in bs], lo, hi):
+            if b - a >= max(min_rel * mw, 12):
+                cands.append([round(a, 1), round(top, 1), round(b, 1), round(bot, 1), s])
+    return cands
+
+
+def gap_crop(img, box, pad_x=0.25, pad_y=0.1):
+    """A hole with a little context on each side (the neighbours show that it is a shelf)."""
+    h, w = img.shape[:2]
+    x1, y1, x2, y2 = box[:4]
+    px, py = max(6.0, (x2 - x1) * pad_x), (y2 - y1) * pad_y
+    X1, Y1, X2, Y2 = int(max(0, x1 - px)), int(max(0, y1 - py)), int(min(w, x2 + px)), int(min(h, y2 + py))
+    if X2 - X1 < 8 or Y2 - Y1 < 8:
+        return None
+    return img[Y1:Y2, X1:X2]
+
+
+def gap_shape_ok(box, aspect_min=0.5, min_h=40):
+    """Flat strips (height/width < 0.5) were shelf-height mistakes over stacked bags or rows of dark bottles, and
+    holes under 40 px high are too small to judge; real gaps passed this in 41/45 train and 7/8 test cases."""
+    x1, y1, x2, y2 = box[:4]
+    return y2 - y1 >= min_h and (y2 - y1) / max(x2 - x1, 1e-6) >= aspect_min
+
+
+def find_gaps(frame, boxes, gap_model, gap_i, threshold, device="cpu", aspect_min=0.5, min_h=40):
+    """Possible empty shelf space in one keyframe: holes between detected products that pass the shape rule and that
+    the empty-gap classifier is sure about. Returns [{"xyxy", "shelf", "p_empty"}]."""
+    h, w = frame.shape[:2]
+    cands = [c for c in frame_candidates(boxes, w, h) if gap_shape_ok(c, aspect_min, min_h)]
+    crops = [(c, gap_crop(frame, c)) for c in cands]
+    crops = [(c, x) for c, x in crops if x is not None]
+    out = []
+    if crops:
+        for (c, _), r in zip(crops, gap_model.predict([x for _, x in crops], imgsz=128, device=device,
+                                                      verbose=False)):
+            p = float(r.probs.data[gap_i])
+            if p >= threshold:
+                out.append({"xyxy": c[:4], "shelf": c[4] + 1, "p_empty": round(p, 3)})
+    return out
+
+
+def gap_findings(keyframes, max_dt=1.0):
+    """Keyframes with possible gaps less than `max_dt` s apart are one finding (the same hole filmed while panning);
+    the keyframe with the surest gap is its evidence."""
+    events = []
+    for k in keyframes:
+        if not k.get("empty_gaps"):
+            continue
+        if events and k["time_sec"] - events[-1]["last"] <= max_dt:
+            events[-1]["last"] = k["time_sec"]
+            events[-1]["kfs"].append(k)
+        else:
+            events.append({"last": k["time_sec"], "kfs": [k]})
+    out = []
+    for e in events:
+        best = max(e["kfs"], key=lambda k: max(g["p_empty"] for g in k["empty_gaps"]))
+        g = max(best["empty_gaps"], key=lambda g: g["p_empty"])
+        out.append({"time_sec": best["time_sec"], "keyframe": best["frame"], "shelf": g["shelf"], "xyxy": g["xyxy"],
+                    "p_empty": g["p_empty"], "keyframes_seen": len(e["kfs"]),
+                    "from_sec": e["kfs"][0]["time_sec"], "to_sec": e["last"]})
+    return out
+
+
 def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
     from ultralytics import YOLO
 
@@ -207,6 +295,11 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
     if cw and (ROOT / cw).exists():  # second stage: which products are NutriCoco cups
         cup_model = YOLO(str(ROOT / cw))
         cup_i = [k for k, v in cup_model.names.items() if v == "nutricoco_cup"][0]
+    gap_model, gap_i = None, None
+    gw = det.get("gap_classifier")
+    if gw and (ROOT / gw).exists():  # out-of-stock: is a hole between products really empty shelf?
+        gap_model = YOLO(str(ROOT / gw))
+        gap_i = [k for k, v in gap_model.names.items() if v == "empty_gap"][0]
     keyframes, kept_frames = [], []
     for r in (r for r in log_rows if r["status"] == "kept"):
         frame = cv2.imread(str(frame_dir / r["file"]))
@@ -231,6 +324,29 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
             n = classify_cups(frame, keyframes[-1]["boxes"], cup_model, cup_i, det.get("cup_threshold", 0.8), device,
                               det.get("cup_min_side", 40), tuple(det.get("cup_aspect", (0.5, 1.8))))
             keyframes[-1]["nutricoco_cups"] = n
+        if gap_model is not None and len(boxes) >= 2:
+            keyframes[-1]["empty_gaps"] = find_gaps(frame, boxes, gap_model, gap_i, det.get("gap_threshold", 0.8),
+                                                    device, det.get("gap_aspect_min", 0.5), det.get("gap_min_h", 40))
+
+    gaps = gap_findings(keyframes) if gap_model is not None else []
+    for i, g in enumerate(gaps):  # evidence: the keyframe with the hole marked
+        k = next(k for k in keyframes if k["frame"] == g["keyframe"])
+        img = cv2.imread(str(out_dir / k["evidence"]))
+        x1, y1, x2, y2 = (int(v) for v in g["xyxy"])
+        for colour, width in (((255, 255, 255), 6), ((0, 0, 255), 3)):
+            cv2.rectangle(img, (x1, y1), (x2, y2), colour, width)
+        cv2.putText(img, f"empty? {g['p_empty']:.2f}", (x1, max(y1 - 8, 50)), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
+                    (0, 0, 255), 2)
+        g["evidence"] = f"evidence/gap_{i + 1}.jpg"
+        cv2.imwrite(str(out_dir / g["evidence"]), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    if gap_model is not None:
+        out_of_stock = {"status": "measured", "possible_gaps": len(gaps), "findings": gaps,
+                        "method": "holes between detected products, shape rule, empty-gap classifier "
+                                  f"(p >= {det.get('gap_threshold', 0.8)})",
+                        "note": "possible empty shelf space: a person checks each evidence image before any action. "
+                                "Only spaces BETWEEN products are checked (not shelf ends or whole empty shelves)."}
+    else:
+        out_of_stock = {"status": "pending", "reason": "no empty-gap classifier (detection.gap_classifier)"}
 
     counts = [k["products"] for k in keyframes]
     reuse = reuse_check(video.name, [k["phash"] for k in keyframes], reports_dir,
@@ -259,7 +375,8 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
                   .isoformat(timespec="seconds"), **video_info(video)},
         "pipeline": {"detector": str(weights),
                      "classes": list(model.names.values()) + (["nutricoco_cup"] if cup_model is not None else []),
-                     "cup_classifier": cw if cup_model is not None else None, "count_conf": det["count_conf"],
+                     "cup_classifier": cw if cup_model is not None else None,
+                     "gap_classifier": gw if gap_model is not None else None, "count_conf": det["count_conf"],
                      "extraction": full["extraction"], "device": device},
         "integrity": {"reuse_matches": reuse, "longest_blur_gap_sec": blur_gap, "flags": flags,
                       "verdict": "re-audit" if any(f["severity"] == "critical" for f in flags)
@@ -271,7 +388,7 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
                     "shelves_median": statistics.median([len(k["products_per_shelf"]) for k in keyframes])
                     if keyframes else 0},
         "kpis": {
-            "out_of_stock": {"status": "pending", "reason": "needs the empty_gap class (fine-tuning on our frames)"},
+            "out_of_stock": out_of_stock,
             "share_of_shelf": {"status": "pending", "reason": "needs a brand per product crop (VLM on GPU)"},
             "paid_placement": {"status": "pending", "reason": "needs brand per crop and the shop contract"},
             "price_tags": {"status": "pending", "reason": "needs a price-tag class or OCR"},

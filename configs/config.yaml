@@ -26,6 +26,11 @@ detection:
   cup_aspect: [0.5, 1.8]   # height/width of a box to be judged: real cups 0.56-1.74, false cups (carton / can
                            # slivers) >= 2.1. With it: 0 of 17,758 supermarket test products called a cup
                            # (data/results/cup_stress_q16a.json)
+  gap_classifier: runs/classify/empty_gap/weights/best.pt  # out-of-stock: YOLOv8n-cls on holes between detected
+                           # products (src/detection/gap_classifier.py, 2026-12-10); skipped when missing
+  gap_threshold: 0.8       # p(empty) needed to report a possible gap (a person checks every one)
+  gap_aspect_min: 0.5      # hole height/width; flat strips were shelf-height mistakes (bags, dark bottles)
+  gap_min_h: 40            # px; smaller holes cannot be judged
   count_conf: 0.30         # threshold for counting products: best count MAE on the 500 SKU-110K val images
                            # (count_compare tune: 0.30 for the 4k model, 0.35 for the 2k model; 0.25 overcounts)
 

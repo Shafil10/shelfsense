@@ -41,7 +41,8 @@ def frame_counts(keyframe, agreement, brand=BRAND_CLASSES):
     in_zone = [b for b in cups_on_shelf if zone in ("any", "front") or _zone_of(b, products_on_shelf or cups_on_shelf) == zone]
     return {"time_sec": keyframe["time_sec"], "evidence": keyframe.get("evidence"), "cups": len(cups),
             "cups_on_shelf": len(cups_on_shelf), "cups_in_place": len(in_zone),
-            "gaps_on_shelf": len([g for g in gaps if g in on_shelf]),
+            "gaps_on_shelf": len([g for g in gaps if g in on_shelf])  # detector class (none trained yet) +
+            + len([g for g in keyframe.get("empty_gaps", []) if shelf_no is None or g["shelf"] == shelf_no]),  # classifier
             "shelf_share": round(len(cups_on_shelf) / len(products_on_shelf), 3) if products_on_shelf else None}
 
 

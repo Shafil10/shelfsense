@@ -77,7 +77,11 @@ def test_audit_end_to_end(tmp_path):
     assert report["summary"]["dropped_duplicate"] >= 1
     for k in report["keyframes"]:
         assert (out_dir / k["evidence"]).exists()
-    assert all(v["status"] == "pending" for v in report["kpis"].values())
+    assert all(v["status"] == "pending" for k, v in report["kpis"].items() if k != "out_of_stock")
+    oos = report["kpis"]["out_of_stock"]
+    assert oos["status"] in ("measured", "pending")  # measured when the empty-gap classifier is present
+    for g in oos.get("findings", []):
+        assert (out_dir / g["evidence"]).exists()
     # Auditing the same footage under another name is caught as re-used
     copy = tmp_path / "shelf_copy.mp4"
     copy.write_bytes(video.read_bytes())

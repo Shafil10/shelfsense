@@ -225,7 +225,7 @@ async function showAudit(id) {
     (r.integrity.flags.length ? r.integrity.flags.map(f => '<p class="' + (f.severity === "critical" ? "bad" : "warn") + '">' + esc(f.detail) + "</p>").join("") : '<p class="ok">All integrity checks passed.</p>') +
     "<p>Filmed " + (c.distance_to_shop_m != null ? "<b>" + c.distance_to_shop_m + " m</b> from the shop" : "at an unknown distance from the shop") + " · " + r.summary.keyframes + " sharp frames · products per frame: median " +
     r.summary.products_per_keyframe.median + ", max " + r.summary.products_per_keyframe.max + "</p>" +
-    agreementHtml(r.kpis || {}, folder) +
+    agreementHtml(r.kpis || {}, folder) + outOfStockHtml((r.kpis || {}).out_of_stock, folder) +
     '<div class="thumbs">' + r.keyframes.map(k => '<a href="/reports/' + folder + "/" + k.evidence + '" target="_blank" rel="noopener"><img loading="lazy" alt="Frame at ' + k.time_sec + ' s" src="/reports/' + folder + "/" + k.evidence + '"></a>').join("") + "</div>" +
     '<form class="form" id="askForm" style="grid-template-columns:1fr auto"><input id="q" placeholder="Ask about this audit (English or বাংলা)"><button class="primary">Ask</button></form><p id="answer"></p>';
 }
@@ -289,6 +289,13 @@ VIEWS.stock = async function () {
 };
 
 /* Agreement check of a fridge video (cups vs agreed) and the change since the shop's previous video. */
+function outOfStockHtml(o, folder) {
+  if (!o || o.status !== "measured") return "";
+  if (!o.possible_gaps) return '<p class="muted">Out of stock: no empty space found between products.</p>';
+  return '<div class="card" style="padding:12px"><h2>Possible empty space <span class="chip warn">' + o.possible_gaps + '</span></h2><p class="muted">' + esc(o.note) + "</p>" +
+    o.findings.map(g => '<p class="warn">Shelf ' + g.shelf + " at " + g.time_sec + ' s (sure: ' + Math.round(g.p_empty * 100) + '%, seen in ' + g.keyframes_seen + ' frame' + (g.keyframes_seen > 1 ? "s" : "") +
+      ') · <a href="/reports/' + folder + "/" + g.evidence + '" target="_blank" rel="noopener">check the image</a></p>').join("") + "</div>";
+}
 function agreementHtml(k, folder) {
   const a = k.agreement;
   if (!a) return '<p class="muted">No agreement check: the video was not linked to a shop.</p>';
