@@ -5,8 +5,10 @@ The earlier reports' LaTeX lives only on Overleaf, so this joins PDFs. Report 5 
 look of the submitted PDF (Times, booktabs rules, caption below the table). On Overleaf the same result comes from
 pasting report_5.tex in place of the empty "\\section{Weekly Report 5}" heading.
 
+Report 6 (the final report) follows Report 5 in the same LaTeX run, then the references.
+
 Usage (from docs/weekly_reports):  python make_full_report.py [submitted_report_4.pdf]
-Output: weekly_report_5_full.pdf
+Output: weekly_report_6_full.pdf (Reports 1-6)
 """
 import re
 import subprocess
@@ -18,6 +20,7 @@ import pymupdf
 HERE = Path(__file__).resolve().parent
 TECTONIC = r"E:\tools\tectonic\tectonic.exe"
 PREV = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "weekly_report_4_submitted.pdf"
+REPORTS = ["report_5", "report_6"]
 REPORT4_PAGES = 17           # page 18 of the submitted PDF holds the empty Report 5/6 headings + references
 
 REFS = r"""
@@ -60,32 +63,35 @@ def main():
     first = 1 + REPORT4_PAGES
     n_tab = len(set(re.findall(r"TABLE ([IVXLC]+)\n", "".join(p.get_text() for p in prev))))
     n_fig = len(set(re.findall(r"Fig\. (\d+)\.", "".join(p.get_text() for p in prev))))
-    (HERE / "report_5_styled.tex").write_text(styled((HERE / "report_5.tex").read_text(encoding="utf-8")),
+    for r in REPORTS:
+        (HERE / f"{r}_styled.tex").write_text(styled((HERE / f"{r}.tex").read_text(encoding="utf-8")),
                                               encoding="utf-8")
-    (HERE / "full5.tex").write_text(rf"""\documentclass[journal,onecolumn]{{IEEEtran}}
+    inputs = "\n".join(f"\\input{{{r}_styled}}" for r in REPORTS)
+    (HERE / "full6.tex").write_text(rf"""\documentclass[journal,onecolumn]{{IEEEtran}}
 \usepackage{{graphicx}}
 \usepackage{{booktabs}}
 \usepackage{{float}}
 \usepackage{{url}}
 \usepackage{{newtxtext,newtxmath}}
+\usepackage{{xcolor}}
+\newcommand{{\TODO}}[1]{{\textcolor{{red}}{{[#1]}}}}
 \begin{{document}}
 \setcounter{{page}}{{{first}}}
 \setcounter{{section}}{{4}}
 \setcounter{{table}}{{{n_tab}}}
 \setcounter{{figure}}{{{n_fig}}}
-\input{{report_5_styled}}
-\section{{Weekly Report 6}}
+{inputs}
 \begin{{thebibliography}}{{99}}
 {REFS}
 \end{{thebibliography}}
 \end{{document}}
 """, encoding="utf-8")
-    subprocess.run([TECTONIC, "full5.tex"], cwd=HERE, check=True)
+    subprocess.run([TECTONIC, "full6.tex"], cwd=HERE, check=True)
     out = pymupdf.open()
     out.insert_pdf(prev, to_page=REPORT4_PAGES - 1)
-    out.insert_pdf(pymupdf.open(HERE / "full5.pdf"))
-    out.save(HERE / "weekly_report_5_full.pdf", garbage=3, deflate=True)
-    print(f"tables before: {n_tab}, figures before: {n_fig}; {out.page_count} pages -> weekly_report_5_full.pdf")
+    out.insert_pdf(pymupdf.open(HERE / "full6.pdf"))
+    out.save(HERE / "weekly_report_6_full.pdf", garbage=3, deflate=True)
+    print(f"tables before: {n_tab}, figures before: {n_fig}; {out.page_count} pages -> weekly_report_6_full.pdf")
 
 
 if __name__ == "__main__":

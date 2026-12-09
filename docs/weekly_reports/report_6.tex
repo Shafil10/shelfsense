@@ -1,0 +1,279 @@
+﻿% ShelfSense weekly report 6 (final report of CSE499A, covers 26 November -- 10 December 2026). Paste into the
+% Overleaf main file after Weekly Report 5. Upload figures/r6_cups.jpg to the Overleaf project (not in Git: it shows
+% NutriCoco's products). All numbers come from data/results/ (cup_classifier_eval.json, cup_classifier_stress.json,
+% cup_tests.json) and the test runs of 29 November.
+
+\section{Weekly Report 6}
+
+\subsection{Follow-up from last week}
+Status of the targets set in Weekly Report 5:
+\begin{enumerate}
+  \item \textbf{Two members check the 47 test-frame labels --- Not done.} The review page is ready; the check is
+  carried over, so the detector results of Report~5 still rest on labels checked by one person.
+  \item \textbf{Label empty shelf space and add out-of-stock --- Not done.} No empty-gap boxes were drawn; the
+  partner's fridge videos (below) took priority.
+  \item \textbf{OCR brands and share of shelf in the audit; off-brand check on the drink shelves --- Partly done.}
+  Brand reading now runs automatically after every uploaded video (Section~\ref{sec:r6-offline}). The off-brand
+  test on the Coca-Cola and 7up/Pepsi shelves failed: OCR reads no brand on drink logos and the local VLM names
+  wrong brands (Section~\ref{sec:r6-drinks}). Share of shelf is in the NutriCoco agreement check only.
+  \item \textbf{NutriCoco cups: label, train, switch on the agreement check --- Done (first version).}
+  NutriCoco sent videos instead of photos on 9~December. A cup recogniser was trained and the agreement check
+  now measures cups instead of saying ``pending'' (Section~\ref{sec:r6-cups}).
+  \item \textbf{Re-score the baseline VLM with the Mojo label --- Not done} (files on the laptop).
+  \item \textbf{Final evaluation against manual counts and demo --- Partly done.} The cup count was compared with
+  a count by hand, and the phone app was tested on a real phone through the demo link.
+\end{enumerate}
+
+\subsection{Work narrative of the current week}
+This report covers two weeks: (i) the points our supervisor raised on 29~November, and (ii) recognising
+NutriCoco's cups in fridge videos, the first time the system checks a real paid-placement agreement.
+113 automated tests pass.
+
+\subsubsection{Supervisor's feedback (29 November)}
+Dr.~Shafin Rahman pointed out a false ``Pepsi'' finding and a missed Mountain Dew at one shop in the demo, asked
+how a rider could be stopped from uploading an old or computer-made video while standing at the shop, asked for
+live recording with geofencing on Android, for results to be prepared offline so that viewing is only a click,
+and whether the models can run on a local machine.
+
+\textbf{False ``Pepsi''.} The shop in question shows our real video of a Coca-Cola shelf in the demo dashboard,
+but its list of findings still held a \emph{sample} finding (``Pepsi on shelf 3, confidence 0.94'') from the
+mock-up data. The detector never reported Pepsi there. Shops shown with one of our real videos now carry only
+findings measured on that video; this was checked for all six client companies of the dashboard.
+
+\textbf{Mountain Dew and drink brands.}\label{sec:r6-drinks} OCR reads no brand on any of the six drink-shelf
+videos: the logos are stylised and mostly in Bangla script. We tested the local VLM Qwen2.5-VL-3B (Ollama, no
+internet) on 45 single-product crops from the drink shelves, 39 of them with a brand we could label, giving it a
+fixed list of brands to choose from (Table~\ref{tab:r6-drinks}). It never recognised Mountain Dew (it answered
+``7Up'' or ``Coca-Cola'' for all nine) and twice called Fanta ``Coca-Cola''. Used in an audit it would accuse
+honest shops, so it decides nothing. The same videos contain real violations (Sprite and Fanta on the 7Up/Pepsi
+shelf) that the system therefore misses; a miss is the accepted failure under our precision-over-recall rule,
+but it still has to be fixed with a brand classifier trained on more drink-shelf footage.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Result & Crops (of 39) \\
+\midrule
+Correct brand & 17 \\
+Wrong brand & 9 \\
+No answer & 13 \\
+\midrule
+Time per crop (GTX 1650) & 21\,s \\
+\bottomrule
+\end{tabular}
+\caption{Local VLM (Qwen2.5-VL-3B) on drink crops with a labelled brand (7Up, Mountain Dew, Fanta, Sprite).}
+\label{tab:r6-drinks}
+\end{table}
+
+\textbf{Old or computer-made videos: live capture with geofencing.} The phone's clock, the file date and the GPS
+sent with an upload can all be faked, so the proof now comes from the server. The rider app has no gallery or file
+upload any more; it can only record with its own camera. When the rider presses ``Record'' the app sends a fresh
+GPS fix and the server issues a recording ticket only if the rider is inside the shop's circle (80\,m $\times$
+1.5) with an accuracy better than 100\,m. The ticket carries the server's time, works once, and only for that
+rider and shop. Uploads from riders without a ticket are refused. A video cannot be longer than the time between
+its ticket and its arrival, so a 10-minute video arriving one second after the ticket was prepared beforehand
+(critical flag, re-audit); a video arriving more than two hours later gets a warning. Table~\ref{tab:r6-live}
+lists the tests. The app is an installable web app, so it works on Android (Chrome) and iPhone (Safari); it
+needs internet only to get the ticket.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{p{0.62\linewidth}l}
+\toprule
+Test & Result \\
+\midrule
+Gallery / file video sent by a rider & refused \\
+Ticket requested 1.1\,km and 3.6\,km from the shop & refused \\
+Ticket with 500\,m GPS accuracy & refused \\
+Ticket for another shop, or used twice & refused \\
+10-minute video arriving 1\,s after its ticket & critical, re-audit \\
+Real app at the shop (simulated GPS, test camera): 6\,s recording & accepted, 0\,m from shop, 12\,s window \\
+\bottomrule
+\end{tabular}
+\caption{Live-capture tests (server tests and the real app in a headless browser).}
+\label{tab:r6-live}
+\end{table}
+
+A rooted phone that feeds a prepared video into a fake camera could still pass. The next step is a native Android
+app with Google Play Integrity, sending the video in pieces while it is recorded and a random instruction during
+recording (for example ``show the fridge's asset sticker''). We do not try to detect AI-generated video from the
+pixels: proving how a video was captured is more reliable.
+
+\textbf{Offline processing.}\label{sec:r6-offline} The server's background worker now runs the audit and then the
+OCR brand reading on two keyframes, and writes both into the saved report; the office screens only open saved
+results. On a real upload (Kurkure shelf, laptop CPU) the audit was ready after 10\,s and the brands after 157\,s,
+with nobody waiting.
+
+\textbf{Running locally.} Every model runs on our own PC: the detector needs no GPU (142\,ms per frame on a 2019
+laptop CPU, an audit of a 15\,s video in about 10\,s), the phone only records, OCR runs in the background, and the
+audit chat (Gemma~3 4B) is optional.
+
+\subsubsection{Recognising NutriCoco's cups}\label{sec:r6-cups}
+NutriCoco sent six iPhone videos (1080p, 60\,fps, 49\,s in total): two of a fridge full of cups (with green
+cartons and milk packs), two of a single cup turned on a table and in the hand, and two not usable (coconuts, a
+cooler bag). Our product detector already boxed the cups but cannot tell whose product a box is.
+
+\textbf{Method.} Instead of retraining the detector we added a second stage, as for the brand reading: every
+product box is cut out and a nano image classifier (YOLOv8n-cls, 128\,px) decides \emph{NutriCoco cup} or
+\emph{other}. Positive examples are the detector's crops from the training videos (the cup from every angle and
+the fridge); negative examples are product crops from our supermarket training frames, which contain no NutriCoco
+product. All crops were checked by eye: 15 of them were not cups (green cartons, a milk pack, a red jar, a hand)
+and were moved to the negative class as hard examples. The test set comes from the other two videos (the second
+fridge recording and the cup in the hand) and from our supermarket \emph{test} frames
+(Table~\ref{tab:r6-cup-data}). Training took 3.7\,minutes on our GPU (30 epochs).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+ & Train & Validation & Test \\
+\midrule
+NutriCoco cup & 1,049 & 184 & 367 \\
+Other product (incl.\ 15 hard look-alikes) & 1,455 & 256 & 300 \\
+\bottomrule
+\end{tabular}
+\caption{Crops for the cup classifier. Test crops come from videos never used for training.}
+\label{tab:r6-cup-data}
+\end{table}
+
+\textbf{First results.} On the held-out crops the classifier found 366 of 367 cups and called none of the 300
+other products a cup. Because these test products are easy to tell apart, we also ran the whole detector +
+classifier on \emph{every} product of every keyframe of all 47 supermarket test videos: of 36,867 products, one
+green milk carton scored above 0.5 (0.68) and none above 0.8. Following precision over recall, a product counts
+as a NutriCoco cup only at 0.8 or more.
+
+\textbf{Cheap phones: a test that failed, and the fix.} As our supervisor asked for the detector, we repeated the
+test on the seven simulated phone qualities of Report~5. The cups in the hand were still found, but the fridge
+count collapsed: 33 of 42 cups at our normal 576p video, 2--10 at 432p and \emph{none} from 360p down
+(Table~\ref{tab:r6-quality}). Two causes: the cup step skipped boxes under 40\,px, and fridge cups at 360p are
+about 40\,px wide; and the classifier had only seen sharp, full-size cups. We (1) trained the classifier again with
+three ``cheap-phone'' copies of every crop of both classes (30--60\,\% size, JPEG quality 20--60, some with motion
+blur; 12.8\,min), and (2) lowered the minimum box size to 16\,px. The count recovered (44--46 at 576p, 31--35 at
+360p), but now 3 of 131 supermarket frames had a false cup, and 12 on blurred video. All false cups were tall
+slivers (2.1--9.8 times taller than wide: the side of a green-and-white milk carton, blurred cans), while real cup
+boxes are 0.56--1.74 times as tall as wide. (3) Only boxes between 0.5 and 1.8 are judged now. Because this limit
+was chosen after looking at the false cups, we checked it again on all 47 supermarket test videos: without the
+rule 5 of 52,733 products scored 0.8 or more; with it, none of the 17,758 products judged scored above 0.5
+(highest 0.26). The held-out crop test is unchanged (366/367 cups, 0/300
+others).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{First classifier} & \multicolumn{2}{c}{Final: cheap-phone copies, 16\,px, shape rule} \\
+Video quality & Fridge cups (of 42) & False cups & Fridge cups (of 42) & False cups \\
+\midrule
+576p (ours) & 33 & 0 & 37--41 & 0 \\
+432p & 2--10 & 1 & 30--32 & 0 \\
+360p & 0 & 2 & 24--29 & 0 \\
+288p & 0 & 1 & 21--27 & 0 \\
+216p & 0 & 0 & 7--11 & 0 \\
+360p + JPEG 20 & 0 & 0 & 5--14 & 0 \\
+576p + motion blur & 9--13 & 0 & 43--44 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{NutriCoco cups counted on the 3 keyframes of the test fridge video (42 front cups counted by hand) and
+false cups on 131 supermarket frames without NutriCoco (47 test frames and two videos with green look-alikes),
+at simulated phone qualities.}
+\label{tab:r6-quality}
+\end{table}
+
+\textbf{Counting against a manual count.} In the test fridge video 42 cups face the front (7 stacks of 3 cups on
+each of two shelves), counted by hand. At the video's own resolution the final system counts 40, 40 and 44 cups
+on its three keyframes (mean error 2.0; the first classifier: 42, 46 and 52). Extra boxes come from cups seen at the
+back through gaps and from a cup split into two boxes.
+Table~\ref{tab:r6-cups} summarises the final system.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Test (final system, threshold 0.8) & Result \\
+\midrule
+Held-out cups recognised (fridge, hand) & 366 / 367 \\
+Held-out other products called a cup & 0 / 300 \\
+Products in 47 supermarket test videos called a cup & 0 / 17,758 \\
+Fridge cups counted vs.\ manual count (42), 3 keyframes & 40, 40, 44 \\
+False cups at 7 phone qualities (131 frames each) & 0 \\
+\bottomrule
+\end{tabular}
+\caption{NutriCoco cup recognition (YOLOv8n detector + YOLOv8n-cls).}
+\label{tab:r6-cups}
+\end{table}
+
+A lower count is not harmless: it could report ``cups missing'' at an honest shop. At 576p and above the count is
+within a few cups, but at lower resolutions it falls. The agreement check therefore reports a shortfall as a
+violation only when the video is at least 540\,px on its shorter side (the rider app records 720p); otherwise the
+result is ``unclear'' and a person checks.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/r6_cups.jpg}
+\caption{(a) Test fridge keyframe: boxes recognised as NutriCoco cups (green) and other products (red: cartons,
+milk packs, cups seen only from the side). (b) Training crops from the cup turned on a table. (c) Test crops from
+another video. (d) Look-alikes added as ``other''.}
+\label{fig:r6-cups}
+\end{figure}
+
+\textbf{Speed.} The cup step is small (3\,MB model, 128\,px input). On the laptop CPU alone, the audit of the test
+fridge video took 3.9\,s instead of 3.4\,s and the audit of a 15\,s drink-shelf video (16 keyframes, 404 products)
+5.5\,s instead of 4.8\,s (median of three runs), so it adds well under a second per video.
+
+\textbf{Agreement check switched on.} The audit report now marks each recognised cup, and the agreement check
+compares the best keyframe with the shop's agreement (cups, shelf, zone). For the test fridge it reports 44 cups
+visible, 20 of them on shelf~2 (the upper cup shelf, 21 front cups by hand); with a sample agreement of 24 cups on
+that shelf it lists ``4 cups not in the agreed place''. Our Coca-Cola and juice shelf videos give 0 cups and
+``0 of 24 agreed cups visible'', as they should. Real agreements per shop will come from NutriCoco.
+
+\textbf{Interview transcription.} NutriCoco also recorded an interview with a delivery employee (Bangla). To keep
+it on our PC under the NDA we set up local speech-to-text (Whisper large-v3 through faster-whisper, GPU,
+112\,s for 79\,s of audio). The machine transcript of fast spoken Bangla is rough; a team member will correct it,
+and the requirements in it (orders per outlet, marking deliveries, live progress for the office) will be compared
+with the delivery screens we already have.
+
+\subsubsection{Challenges}
+\begin{itemize}
+  \item \textbf{One fridge only.} All fridge cups come from one fridge, filmed twice on the same day, without other
+  brands next to them. Real shop fridges (glass glare, other green products, cups at the back) are not tested yet,
+  so the cup results are a first result, not a field accuracy.
+  \item \textbf{Drink brands.} Neither OCR nor the local VLM recognises stylised Bangla drink logos; a trained
+  brand classifier needs more drink-shelf videos.
+  \item \textbf{Fake cameras.} A web app cannot prove that the camera is real; that needs a native app.
+  \item \textbf{Open labelling work}: second check of the test labels and empty-gap labels are still missing.
+\end{itemize}
+
+\subsection{Target for the next phase (CSE499B)}
+\begin{enumerate}
+  \item Film NutriCoco cups in 3--5 real shop fridges (Shwapno, Mirpur 10/11), including misplaced cups, and test
+  the cup recogniser and the agreement check there; add the shops' real agreements.
+  \item Record 10--15 drink-shelf videos and train a drink brand classifier (Mountain Dew, 7Up, Pepsi, Coca-Cola,
+  Sprite, Fanta, Mirinda, Mojo, Clemon).
+  \item Two team members check the 47 test labels; label empty space and add out-of-stock to the audit.
+  \item Correct the interview transcript and add the missing delivery features.
+  \item Native Android capture app (Play Integrity, video sent while recording); move the server from our PC to a
+  hosted server for a pilot with NutriCoco.
+  \item Carried over: re-score the baseline VLM with the confirmed Mojo label.
+\end{enumerate}
+
+\subsection{Individual contribution}
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+Task List & Member Assigned & Comments \\
+\midrule
+Live capture with geofenced server tickets & Syed Ashfaq Shafin & 6 refusal tests \\
+Cup crops, checking by eye, classifier training & Syed Ashfaq Shafin & 366/367 cups \\
+Dashboard fix for the false ``Pepsi'' & Sadid Mehal Habib & 6 companies checked \\
+Cup tests: stress test, manual count, phone quality & Sadid Mehal Habib & 36,867 products \\
+Drink brand test with the local VLM & Shafil Ahmed & 17/39 correct \\
+Offline brand reading in the server & Shafil Ahmed & 10\,s / 157\,s \\
+Local speech-to-text for the interview & Shafil Ahmed & Whisper large-v3 \\
+NutriCoco videos and employee interview & Rutaba Adiba Rahman & 6 videos \\
+Agreement check with the cup class & Rutaba Adiba Rahman & compliant / violation \\
+\bottomrule
+\end{tabular}
+\caption{Contribution summary.}
+\end{table}

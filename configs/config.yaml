@@ -17,10 +17,15 @@ detection:
                            # heavily compressed video (data/results/bench_accuracy_ours_test.csv, 47 test frames, 2026-11-22)
   sku_weights: runs/detect/sku110k_v8n_4k/weights/best.pt   # previous detector (SKU-110K, outside footage), for comparison
   nutricoco_weights: runs/detect/nutricoco/weights/best.pt  # used by the server once trained (train_nutricoco.py)
-  cup_classifier: runs/classify/nutricoco_cup/weights/best.pt  # YOLOv8n-cls on detector crops: nutricoco_cup / other
-                           # (src/detection/cup_classifier.py, 2026-12-10): held-out cups 366/367, 0 of 300 labelled +
-                           # 0 of 36,867 supermarket test crops >= 0.8 (1 at 0.58); skipped when the file is missing
+  cup_classifier: runs/classify/nutricoco_cup_q/weights/best.pt  # YOLOv8n-cls on detector crops: nutricoco_cup / other,
+                           # trained with 3 cheap-phone copies per crop (src/detection/cup_classifier.py --degrade,
+                           # 2026-12-10); skipped when the file is missing. First model (clean crops only):
+                           # runs/classify/nutricoco_cup = 0 cups found at 360p (data/results/cup_tests_v1.json)
   cup_threshold: 0.8       # p(cup) needed to count a product as a NutriCoco cup (precision over recall)
+  cup_min_side: 16         # px; 40 dropped every fridge cup at 360p
+  cup_aspect: [0.5, 1.8]   # height/width of a box to be judged: real cups 0.56-1.74, false cups (carton / can
+                           # slivers) >= 2.1. With it: 0 of 17,758 supermarket test products called a cup
+                           # (data/results/cup_stress_q16a.json)
   count_conf: 0.30         # threshold for counting products: best count MAE on the 500 SKU-110K val images
                            # (count_compare tune: 0.30 for the 4k model, 0.35 for the 2k model; 0.25 overcounts)
 

@@ -145,6 +145,22 @@ def step_sheet(a):
             print(out, f"{p0}-{p0 + len(files[p0:p0 + 80]) - 1}")
 
 
+DEGRADE_SCALES = (0.6, 0.45, 0.3)  # a 576p frame seen at ~350p, ~260p, ~170p
+
+
+def cheap_phone(img, scale, rng):
+    """The crop as a worse phone would deliver it: fewer pixels, JPEG blocks, sometimes a horizontal smear."""
+    h, w = img.shape[:2]
+    out = cv2.resize(img, (max(8, round(w * scale)), max(8, round(h * scale))), interpolation=cv2.INTER_AREA)
+    if rng.random() < 0.3:
+        import numpy as np
+        k = np.zeros((5, 5), np.float32)
+        k[2, :] = 0.2
+        out = cv2.filter2D(out, -1, k)
+    ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, rng.randint(20, 60)])
+    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
+
+
 def build_cls_dataset(a):
     """YOLO classification layout: cls/{train,val,test}/{nutricoco_cup,other}/; val = 15 % of the train crops."""
     ex = set(EXCLUDE.read_text().split()) if EXCLUDE.exists() else set()
@@ -167,7 +183,11 @@ def build_cls_dataset(a):
                 d.mkdir(parents=True, exist_ok=True)
                 for f in fs:
                     shutil.copy2(f, d / f.name)
-                counts[f"{s}/{cname}"] = len(fs)
+                    if a.degrade and s in ("train", "val"):  # cheap-phone copies (both classes alike)
+                        img = cv2.imread(str(f))
+                        for j, scale in enumerate(DEGRADE_SCALES):
+                            cv2.imwrite(str(d / f"{f.stem}_q{j}.jpg"), cheap_phone(img, scale, rng))
+                counts[f"{s}/{cname}"] = len(list(d.glob("*.jpg")))
     print(counts, "excluded", len(ex))
     return ds, counts
 
@@ -177,14 +197,14 @@ def step_train(a):
     ds, counts = build_cls_dataset(a)
     m = YOLO("yolov8n-cls.pt" if not a.init else a.init)
     m.train(data=str(ds), epochs=a.epochs, imgsz=a.imgsz, batch=32, workers=1, device=0 if a.gpu else "cpu",
-            project=str(ROOT / "runs/classify"), name="nutricoco_cup", exist_ok=True, seed=0,
+            project=str(ROOT / "runs/classify"), name=a.name, exist_ok=True, seed=0,
             degrees=10, fliplr=0.5, hsv_v=0.4, hsv_s=0.5, erasing=0.3, plots=True, verbose=False)
-    (OUT / "train_counts.json").write_text(json.dumps(counts, indent=1))
+    (OUT / f"train_counts_{a.name}.json").write_text(json.dumps(counts, indent=1))
 
 
 def step_eval(a):
     from ultralytics import YOLO
-    m = YOLO(str(ROOT / "runs/classify/nutricoco_cup/weights/best.pt"))
+    m = YOLO(str(ROOT / "runs/classify" / a.name / "weights/best.pt"))
     ds = OUT / "cls" / "test"
     res, wrong = {}, []
     for cname in ("nutricoco_cup", "other"):
@@ -212,7 +232,7 @@ def step_eval(a):
     res["recall_cup"] = res["nutricoco_cup"]["acc"]
     res["threshold"] = a.threshold
     res["wrong"] = wrong
-    out = ROOT / "data/results/cup_classifier_eval.json"
+    out = ROOT / ("data/results/cup_classifier_eval.json" if a.name == "nutricoco_cup" else f"data/results/cup_classifier_eval_{a.name}.json")
     out.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "wrong"}, indent=1))
     print(len(wrong), "wrong ->", out)
@@ -227,6 +247,8 @@ def main():
     ap.add_argument("--imgsz", type=int, default=128)
     ap.add_argument("--init", default=None)
     ap.add_argument("--gpu", action="store_true")
+    ap.add_argument("--degrade", action="store_true", help="train: add 3 cheap-phone copies of every crop")
+    ap.add_argument("--name", default="nutricoco_cup", help="train/eval: run name under runs/classify")
     ap.add_argument("--threshold", type=float, default=0.5, help="eval: p(cup) needed to call it a NutriCoco cup")
     a = ap.parse_args()
     {"crops": step_crops, "sheet": step_sheet, "train": step_train, "eval": step_eval}[a.step](a)

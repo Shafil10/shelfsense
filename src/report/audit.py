@@ -162,14 +162,17 @@ def draw_evidence(frame, boxes, rows, label):
     return out
 
 
-def classify_cups(frame, boxes, cup_model, cup_i, threshold, device="cpu"):
+def classify_cups(frame, boxes, cup_model, cup_i, threshold, device="cpu", min_side=40, aspect=(0.5, 1.8)):
     """Label detector boxes that the cup classifier is sure about as `nutricoco_cup` (adds `p_cup` to every box
-    it looked at). Boxes under 40 px or covering half the frame are not judged. Returns the number of cups."""
+    it looked at). Boxes under `min_side` px, covering half the frame, or with a height/width outside `aspect` (a cup
+    is about as tall as wide: real cup boxes 0.56-1.74; false cups were slivers of cartons and cans, >= 2.1) are not
+    judged. Returns the number of cups."""
     h, w = frame.shape[:2]
     crops, idx = [], []
     for i, b in enumerate(boxes):
         x0, y0, x1, y1 = b["xyxy"]
-        if min(x1 - x0, y1 - y0) < 40 or (x1 - x0) * (y1 - y0) > 0.5 * w * h:
+        if min(x1 - x0, y1 - y0) < min_side or (x1 - x0) * (y1 - y0) > 0.5 * w * h \
+                or not aspect[0] <= (y1 - y0) / max(x1 - x0, 1e-6) <= aspect[1]:
             continue
         px, py = (x1 - x0) * 0.06, (y1 - y0) * 0.06
         crops.append(frame[max(0, int(y0 - py)):min(h, int(y1 + py)), max(0, int(x0 - px)):min(w, int(x1 + px))])
@@ -225,7 +228,8 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
                       for b, c, row, k in zip(boxes, res.boxes.conf.tolist(), rows, res.boxes.cls.tolist())],
         })
         if cup_model is not None and boxes:
-            n = classify_cups(frame, keyframes[-1]["boxes"], cup_model, cup_i, det.get("cup_threshold", 0.8), device)
+            n = classify_cups(frame, keyframes[-1]["boxes"], cup_model, cup_i, det.get("cup_threshold", 0.8), device,
+                              det.get("cup_min_side", 40), tuple(det.get("cup_aspect", (0.5, 1.8))))
             keyframes[-1]["nutricoco_cups"] = n
 
     counts = [k["products"] for k in keyframes]

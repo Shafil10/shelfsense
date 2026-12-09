@@ -44,6 +44,14 @@ def test_green_boxes_become_cups_and_others_stay():
     assert "p_cup" not in boxes[3]  # too small to judge
 
 
+def test_tall_slivers_are_not_judged():
+    # a green carton side 40 x 240 px (height/width 6) is never a cup, however green
+    f, boxes = frame_with([((10, 10, 50, 250), (0, 200, 0)), ((100, 10, 180, 110), (0, 200, 0))])
+    assert classify_cups(f, boxes, FakeCupModel(), 1, 0.8, min_side=16, aspect=(0.5, 1.8)) == 1
+    assert boxes[0]["cls"] == "product" and "p_cup" not in boxes[0]
+    assert boxes[1]["cls"] == "nutricoco_cup"
+
+
 def test_threshold_is_respected():
     f, boxes = frame_with([((10, 10, 90, 110), (0, 200, 0))])
     assert classify_cups(f, boxes, FakeCupModel(), 1, 0.99) == 0
@@ -60,3 +68,14 @@ def test_agreement_measured_once_cup_class_is_listed():
     assert r["status"] == "measured" and r["cups_visible"] == 3
     rep["pipeline"]["classes"] = ["product"]
     assert check_agreement(rep, {"cups": 4, "shelf": 1, "zone": "any"})["status"] == "pending"
+
+
+def test_low_resolution_shortfall_is_unclear_not_violation():
+    rep = {"pipeline": {"classes": ["product", "nutricoco_cup"]}, "video": {"width": 360, "height": 640},
+           "keyframes": [{"time_sec": 0, "evidence": "e.jpg",
+                          "boxes": [{"xyxy": (0, 0, 50, 50), "shelf": 1, "cls": "nutricoco_cup"}]}],
+           "integrity": {"flags": [], "verdict": "ok"}}
+    r = check_agreement(rep, {"cups": 4, "shelf": 1, "zone": "any"})
+    assert r["result"] == "unclear" and "360 px" in r["findings"][-1]
+    rep["video"] = {"width": 576, "height": 1024}
+    assert check_agreement(rep, {"cups": 4, "shelf": 1, "zone": "any"})["result"] == "violation"
