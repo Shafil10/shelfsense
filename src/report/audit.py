@@ -162,6 +162,29 @@ def draw_evidence(frame, boxes, rows, label):
     return out
 
 
+def classify_cups(frame, boxes, cup_model, cup_i, threshold, device="cpu"):
+    """Label detector boxes that the cup classifier is sure about as `nutricoco_cup` (adds `p_cup` to every box
+    it looked at). Boxes under 40 px or covering half the frame are not judged. Returns the number of cups."""
+    h, w = frame.shape[:2]
+    crops, idx = [], []
+    for i, b in enumerate(boxes):
+        x0, y0, x1, y1 = b["xyxy"]
+        if min(x1 - x0, y1 - y0) < 40 or (x1 - x0) * (y1 - y0) > 0.5 * w * h:
+            continue
+        px, py = (x1 - x0) * 0.06, (y1 - y0) * 0.06
+        crops.append(frame[max(0, int(y0 - py)):min(h, int(y1 + py)), max(0, int(x0 - px)):min(w, int(x1 + px))])
+        idx.append(i)
+    n = 0
+    if crops:
+        for i, r in zip(idx, cup_model.predict(crops, imgsz=128, device=device, verbose=False)):
+            p = float(r.probs.data[cup_i])
+            boxes[i]["p_cup"] = round(p, 3)
+            if p >= threshold:
+                boxes[i]["cls"] = "nutricoco_cup"
+                n += 1
+    return n
+
+
 def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
     from ultralytics import YOLO
 
@@ -176,6 +199,11 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
     log_rows = list(csv.DictReader(open(frame_dir / "frames_log.csv", encoding="utf-8")))
 
     model = YOLO(weights)
+    cup_model, cup_i = None, None
+    cw = det.get("cup_classifier")
+    if cw and (ROOT / cw).exists():  # second stage: which products are NutriCoco cups
+        cup_model = YOLO(str(ROOT / cw))
+        cup_i = [k for k, v in cup_model.names.items() if v == "nutricoco_cup"][0]
     keyframes, kept_frames = [], []
     for r in (r for r in log_rows if r["status"] == "kept"):
         frame = cv2.imread(str(frame_dir / r["file"]))
@@ -196,6 +224,9 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
             "boxes": [{"xyxy": b, "conf": round(c, 3), "shelf": row + 1, "cls": model.names[int(k)]}
                       for b, c, row, k in zip(boxes, res.boxes.conf.tolist(), rows, res.boxes.cls.tolist())],
         })
+        if cup_model is not None and boxes:
+            n = classify_cups(frame, keyframes[-1]["boxes"], cup_model, cup_i, det.get("cup_threshold", 0.8), device)
+            keyframes[-1]["nutricoco_cups"] = n
 
     counts = [k["products"] for k in keyframes]
     reuse = reuse_check(video.name, [k["phash"] for k in keyframes], reports_dir,
@@ -222,7 +253,9 @@ def audit(video, weights, full, device="cpu", reports_dir=REPORTS):
         "video": {"file": video.name, "sha256": sha256(video), "bytes": video.stat().st_size,
                   "modified_utc": datetime.fromtimestamp(video.stat().st_mtime, timezone.utc)
                   .isoformat(timespec="seconds"), **video_info(video)},
-        "pipeline": {"detector": str(weights), "classes": list(model.names.values()), "count_conf": det["count_conf"],
+        "pipeline": {"detector": str(weights),
+                     "classes": list(model.names.values()) + (["nutricoco_cup"] if cup_model is not None else []),
+                     "cup_classifier": cw if cup_model is not None else None, "count_conf": det["count_conf"],
                      "extraction": full["extraction"], "device": device},
         "integrity": {"reuse_matches": reuse, "longest_blur_gap_sec": blur_gap, "flags": flags,
                       "verdict": "re-audit" if any(f["severity"] == "critical" for f in flags)
