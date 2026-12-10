@@ -138,7 +138,7 @@ async function liveTick(first) {
   events.forEach(e => {
     S.lastEvent = Math.max(S.lastEvent, e.id);
     if (localDay(new Date(e.t)) !== today) return;
-    const text = time(e.t) + " · " + e.staff + (e.kind === "check_in" ? " arrived at " : " left ") + e.shop;
+    const text = time(e.t) + " · " + e.staff + ({ check_in: " arrived at ", check_out: " left ", delivered: " delivered at ", not_delivered: " could not deliver at " }[e.kind] || " " + e.kind + " ") + e.shop;
     S.feed.unshift(text);
     if (!first) toast(text);
   });
@@ -151,14 +151,44 @@ async function showShares() {
     "</table></div>" : "";
 }
 
-/* ---------- Today: routes (time, km, fuel) and visits ---------- */
+/* ---------- Today: delivery plan (done vs remaining), routes (time, km, fuel) and visits ---------- */
+const SKIPS = { shop_closed: "Shop closed", refused: "Shop refused", no_stock_left: "Nothing left on the motorcycle", no_time: "No time", other: "Other" };
+async function showPlan() {
+  const [plan, sug] = await Promise.all([api("/api/plan?day=" + S.day), api("/api/plan/suggestions")]);
+  const box = $("planBox"); if (!box) return;
+  S.sug = sug;
+  const items = st => st.items.map(i => esc(i.name) + " × " + i.qty).join("<br>");
+  const got = st => st.status === "done" ? st.items.map(i => i.delivered + (i.returned ? ' <span class="muted">(' + i.returned + " back)</span>" : "")).join("<br>") : "—";
+  box.innerHTML = plan.length ? plan.map(r => {
+    const n = r.stops.length, d = r.done + r.skipped;
+    return '<div><div class="form" style="grid-template-columns:auto 1fr;align-items:center"><b>' + esc(r.name) + '</b><span><span class="chip ' + (d === n ? "ok" : "warn") + '">' + d + " of " + n + " shops done</span> " +
+      '<span class="muted">' + r.pieces_delivered + " of " + r.pieces_planned + " pieces delivered · " + r.pieces_left + " left" + (r.skipped ? " · " + r.skipped + " not delivered" : "") + "</span></span></div>" +
+      '<div class="tablewrap"><table><tr><th>#</th><th>Shop</th><th>Planned</th><th class="r">Delivered</th><th>Status</th><th>Time</th><th></th></tr>' +
+      r.stops.map((st, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(st.shop) + (st.po_number ? ' <span class="muted">PO ' + esc(st.po_number) + "</span>" : st.order_id ? ' <span class="muted">order #' + st.order_id + "</span>" : "") +
+        "</td><td>" + items(st) + '</td><td class="r">' + got(st) + "</td><td>" +
+        ({ done: '<span class="chip ok">delivered</span>', pending: '<span class="chip">to do</span>' }[st.status] || '<span class="chip bad">not delivered</span> <span class="muted">' + esc(SKIPS[st.skip_reason] || st.skip_reason) + "</span>") +
+        "</td><td>" + time(st.done_t) + '</td><td class="r">' +
+        (st.status === "pending" ? '<button data-stop="' + st.id + '" data-act="up">↑</button> <button data-stop="' + st.id + '" data-act="down">↓</button> <button data-stop="' + st.id + '" data-act="delete">Remove</button>'
+          : st.status === "skipped" ? '<button data-stop="' + st.id + '" data-act="reopen">Back on the list</button>' : "") + "</td></tr>").join("") + "</table></div></div>";
+  }).join("") : '<p class="muted">No delivery list for this day yet. Add stops below, or from "Still to deliver".</p>';
+  const riders = S.staff.map(x => '<option value="' + x.id + '">' + esc(x.name) + "</option>").join("");
+  $("sugBox").innerHTML = sug.length ? "<h2>Still to deliver (not on anyone's list)</h2><div class=\"tablewrap\"><table><tr><th>For</th><th>Shop</th><th>Products</th><th>Rider</th><th></th></tr>" +
+    sug.map((x, i) => "<tr><td>" + esc(x.label) + "</td><td>" + esc(x.shop) + "</td><td>" + items(x) + '</td><td><select id="sugStaff' + i + '">' + riders + '</select></td><td class="r"><button data-sug="' + i + '">Add to list</button></td></tr>').join("") +
+    "</table></div>" : "";
+}
 VIEWS.today = async function () {
-  const [routes, visits, settings] = await Promise.all([api("/api/routes?day=" + S.day), api("/api/visits?day=" + S.day), api("/api/settings")]);
+  const [routes, visits, settings, products] = await Promise.all([api("/api/routes?day=" + S.day), api("/api/visits?day=" + S.day), api("/api/settings"), api("/api/products")]);
+  S.products = products;
   const active = routes.filter(r => r.pings);
   const sum = k => active.reduce((a, r) => a + (r[k] || 0), 0);
   const f = settings.fuel;
   $("main").innerHTML = '<section class="card"><div class="form" style="grid-template-columns:auto 1fr"><label>Day<input type="date" id="day" value="' + S.day + '"></label>' +
     '<p class="muted">Fuel: ' + f.price_per_litre_tk + " Tk/litre ÷ " + f.km_per_litre + " km/litre = " + (f.price_per_litre_tk / f.km_per_litre).toFixed(2) + ' Tk per km (change in Settings).</p></div></section>' +
+    '<section class="card"><h2>Delivery plan</h2><p class="muted">Each rider sees their list in the field app and marks every shop delivered (with the real numbers) or not delivered (with the reason). This page updates by itself.</p>' +
+    '<div id="planBox" style="display:flex;flex-direction:column;gap:14px"><p class="muted">Loading…</p></div>' +
+    '<h2>Add a stop</h2><form class="form" id="stopForm"><label>Rider<select name="staff_id">' + S.staff.map(x => '<option value="' + x.id + '">' + esc(x.name) + "</option>").join("") + "</select></label>" +
+    '<label>Shop<select name="shop_id">' + S.shops.map(x => '<option value="' + x.id + '">' + esc(x.name) + "</option>").join("") + "</select></label>" + qtyInputs("q", products) +
+    '<label>Note<input name="note" placeholder="e.g. after 3 pm"></label><button class="primary" type="submit">Add stop</button></form><div id="sugBox"></div></section>' +
     '<div class="kpis"><div class="kpi"><span class="muted">Riders out</span><b>' + active.length + '</b></div><div class="kpi"><span class="muted">Shop visits</span><b>' + visits.filter(v => !v.passed_by).length +
     '</b></div><div class="kpi"><span class="muted">Distance</span><b>' + sum("km").toFixed(1) + ' km</b></div><div class="kpi"><span class="muted">Fuel cost</span><b>' + sum("fuel_cost_tk").toFixed(0) + " Tk</b></div></div>" +
     '<section class="card"><h2>Routes</h2><div class="tablewrap"><table><tr><th>Rider</th><th>Start</th><th>End</th><th class="r">Route time</th><th class="r">km</th><th class="r">Fuel (Tk)</th><th class="r">Shops</th><th class="r">Avg min / shop</th><th>Last check-out</th></tr>' +
@@ -169,6 +199,8 @@ VIEWS.today = async function () {
     (visits.length ? visits.map(v => "<tr><td>" + esc(v.staff) + "</td><td>" + esc(v.shop) + "</td><td>" + time(v.check_in) + "</td><td>" + (v.check_out ? time(v.check_out) : '<span class="chip ok">in the shop</span>') +
       '</td><td class="r">' + (v.passed_by ? '<span class="chip">passed by</span>' : (v.minutes ?? "—")) + '</td><td class="r">' + Math.round(v.in_dist_m) + " m</td></tr>").join("")
       : '<tr><td colspan="6" class="muted">No visits on this day.</td></tr>') + "</table></div></section>";
+  await showPlan();
+  if (S.day === localDay()) S.timer = setInterval(() => showPlan().catch(() => {}), 15000);
 };
 
 /* ---------- Shops: agreements (changeable, with history) ---------- */
@@ -351,6 +383,16 @@ document.addEventListener("click", async e => {
     if (t.dataset.hist) { const id = +t.dataset.hist; S.history = S.history?.id === id ? null : { id, rows: await api("/api/shops/" + id + "/agreements") }; S.edit = null; return VIEWS.shops(); }
     if (t.id === "here") navigator.geolocation.getCurrentPosition(p => { $("nlat").value = p.coords.latitude.toFixed(6); $("nlon").value = p.coords.longitude.toFixed(6); }, err => toast("Location: " + err.message), { enableHighAccuracy: true });
     if (t.dataset.audit) return showAudit(t.dataset.audit);
+    if (t.dataset.stop) {
+      if (t.dataset.act === "delete" && !confirm("Remove this stop from the list?")) return;
+      await post("/api/stops/" + t.dataset.stop + "/" + t.dataset.act, {}); return showPlan();
+    }
+    if (t.dataset.sug) {
+      const x = S.sug[+t.dataset.sug];
+      await post("/api/stops", { day: S.day, staff_id: +$("sugStaff" + t.dataset.sug).value, shop_id: x.shop_id, po_id: x.po_id, order_id: x.order_id,
+        items: x.items.map(i => ({ product_id: i.product_id, qty: i.qty })) });
+      toast("Added to the list: " + x.shop); return showPlan();
+    }
     if (t.dataset.po) { await post("/api/pos/" + t.dataset.po + "/status", { status: t.dataset.status }); return VIEWS.orders(); }
     if (t.dataset.pin) {
       const name = S.shops.find(s => s.id === +t.dataset.pin)?.name;
@@ -384,6 +426,10 @@ document.addEventListener("submit", async e => {
     if (f.id === "poForm") {
       await post("/api/pos", { number: data.number, shop_id: +data.shop_id, items: itemsFrom(data, "q", S.products), po_date: data.po_date, due_date: data.due_date });
       toast("Purchase order added"); return VIEWS.orders();
+    }
+    if (f.id === "stopForm") {
+      await post("/api/stops", { day: S.day, staff_id: +data.staff_id, shop_id: +data.shop_id, items: itemsFrom(data, "q", S.products), note: data.note });
+      f.reset(); toast("Stop added"); return showPlan();
     }
     if (f.id === "prodForm") { await post("/api/production", { product_id: +data.product_id, qty: +data.qty }); toast("Production recorded"); return VIEWS.stock(); }
     if (f.id === "dispatchForm") {

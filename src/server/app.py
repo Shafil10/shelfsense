@@ -22,6 +22,10 @@ API (JSON unless noted):
   POST /api/locations         {"staff_id", "lat", "lon", "acc"?} -> {"ok", "events": [check_in / check_out]}
   GET  /api/locations         -> each staff member's last position (newer than server.location_ttl_sec)
   GET  /api/visits?day=YYYY-MM-DD&staff_id=..   GET /api/routes?day=..   GET /api/events?after=<id>
+  GET  /api/plan?day=..       the day's delivery list (rider: own; office: all riders)   GET /api/plan/suggestions
+  POST /api/stops {"day", "staff_id", "shop_id", "items", "po_id"?, "order_id"?}   (office)
+  POST /api/stops/<id>/done {"items"?: delivered/returned, "t"?}   /skip {"reason"}   (rider: own stops; office)
+  POST /api/stops/<id>/reopen | delete | up | down   (office)
 
 Usage (project root, venv active; Ollama running for /api/ask):
   python -m src.server.app              # http://localhost:8000 on this PC, http://<PC IPv4>:8000 on the Wi-Fi
@@ -447,8 +451,9 @@ def make_handler(store, site=SITE):
                                        ("POST", "/api/capture/start"),
                                        ("GET", "/api/audits"), ("POST", "/api/ask"), ("GET", "/api/products"),
                                        ("GET", "/api/deliveries"), ("POST", "/api/deliveries"), ("GET", "/api/orders"),
-                                       ("GET", "/api/pos"), ("GET", "/api/my-stock")}
-                    or (method == "GET" and (path.startswith("/api/audits/") or path.startswith("/reports/"))))
+                                       ("GET", "/api/pos"), ("GET", "/api/my-stock"), ("GET", "/api/plan")}
+                    or (method == "GET" and (path.startswith("/api/audits/") or path.startswith("/reports/")))
+                    or (method == "POST" and re.fullmatch(r"/api/stops/\d+/(done|skip)", path) is not None))
 
         def deny(self, who):
             return self.send_json({"error": "log in first" if who is None else "not allowed for your role"},
@@ -575,6 +580,11 @@ def make_handler(store, site=SITE):
                 return self.send_json(mine[0] if mine else {"items": []})
             if url.path == "/api/restock":
                 return self.send_json(biz.restock())
+            if url.path == "/api/plan":  # riders: their own list; office: every rider with stops that day
+                return self.send_json(biz.plan(qs.get("day") or db.today(), who["staff_id"] if role == "staff"
+                                               else (int(qs["staff_id"]) if qs.get("staff_id") else None)))
+            if url.path == "/api/plan/suggestions":
+                return self.send_json(biz.plan_suggestions())
             if url.path.startswith("/api/"):
                 return self.send_json({"error": "not found"}, 404)
             return super().do_GET()
@@ -680,6 +690,27 @@ def make_handler(store, site=SITE):
                 m = re.fullmatch(r"/api/orders/(\d+)/status", url.path)
                 if m:
                     biz.set_order_status(int(m.group(1)), str(self.read_json().get("status")))
+                    return self.send_json({"ok": True})
+                if url.path == "/api/stops":
+                    d = self.read_json()
+                    return self.send_json({"id": biz.add_stop(str(d.get("day") or db.today())[:10], int(d["staff_id"]), int(d["shop_id"]),
+                                                              d.get("items"), int(d["po_id"]) if d.get("po_id") else None,
+                                                              int(d["order_id"]) if d.get("order_id") else None, text(d, "note"), by)}, 201)
+                m = re.fullmatch(r"/api/stops/(\d+)/(done|skip|reopen|delete|up|down)", url.path)
+                if m:
+                    d, sid, act = self.read_json(), int(m.group(1)), m.group(2)
+                    own = who["staff_id"] if who["role"] == "staff" else None  # riders: only their own stops
+                    if act == "done":
+                        return self.send_json({"delivery_id": biz.complete_stop(sid, d.get("items"), own, text(d, "note"),
+                                                                                client_time(d.get("t")))})
+                    if act == "skip":
+                        biz.skip_stop(sid, str(d.get("reason")), own, text(d, "note"), client_time(d.get("t")))
+                    elif act == "reopen":
+                        biz.reopen_stop(sid)
+                    elif act == "delete":
+                        biz.delete_stop(sid)
+                    else:
+                        biz.move_stop(sid, -1 if act == "up" else 1)
                     return self.send_json({"ok": True})
                 m = re.fullmatch(r"/api/customers/(\d+)/pin", url.path)
                 if m:  # a new reseller PIN, shown once to the office

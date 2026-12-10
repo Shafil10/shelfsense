@@ -44,7 +44,16 @@ CREATE TABLE IF NOT EXISTS deliveries (
 CREATE TABLE IF NOT EXISTS delivery_items (
   delivery_id INTEGER NOT NULL REFERENCES deliveries(id), product_id INTEGER NOT NULL REFERENCES products(id),
   delivered INTEGER DEFAULT 0, returned INTEGER DEFAULT 0, return_reason TEXT);
+CREATE TABLE IF NOT EXISTS stops (
+  id INTEGER PRIMARY KEY, day TEXT NOT NULL, staff_id INTEGER NOT NULL REFERENCES staff(id), seq INTEGER NOT NULL,
+  shop_id INTEGER NOT NULL REFERENCES shops(id), po_id INTEGER REFERENCES purchase_orders(id), order_id INTEGER REFERENCES orders(id),
+  status TEXT DEFAULT 'pending', note TEXT, skip_reason TEXT, delivery_id INTEGER REFERENCES deliveries(id), done_t TEXT,
+  created_by TEXT, created_t TEXT);
+CREATE INDEX IF NOT EXISTS stops_day ON stops(day, staff_id);
+CREATE TABLE IF NOT EXISTS stop_items (
+  stop_id INTEGER NOT NULL REFERENCES stops(id), product_id INTEGER NOT NULL REFERENCES products(id), qty INTEGER NOT NULL);
 """
+SKIP_REASONS = ("shop_closed", "refused", "no_stock_left", "no_time", "other")
 RETURN_REASONS = ("expired", "damaged", "not_chilled", "unsold", "wrong_product", "other")
 ORDER_STATUS = ("new", "confirmed", "dispatched", "delivered", "cancelled")
 WHOLESALE = ("reseller",)
@@ -242,6 +251,129 @@ class Business:
         if not self.q("SELECT id FROM orders WHERE id=?", (order_id,)):
             raise KeyError(f"unknown order {order_id}")
         self.x("UPDATE orders SET status=? WHERE id=?", (status, order_id))
+
+    # ---------- the day's delivery plan (requirement from the rider interview, 2026-12-10) ----------
+    # The office lists each rider's stops for a day (shop, products, how many, optionally for a PO or an order);
+    # the rider marks each stop delivered (= a delivery record with the real quantities) or not delivered (reason);
+    # the office sees done vs remaining per rider.
+    def add_stop(self, day, staff_id, shop_id, items, po_id=None, order_id=None, note="", by=""):
+        if not self.q("SELECT id FROM staff WHERE id=?", (staff_id,)):
+            raise KeyError(f"unknown staff {staff_id}")
+        if not self.db.shop(shop_id):
+            raise KeyError(f"unknown shop {shop_id}")
+        lines = self._items(items)
+        for ref, table in ((po_id, "purchase_orders"), (order_id, "orders")):
+            if ref is not None and not self.q(f"SELECT id FROM {table} WHERE id=? AND shop_id=?", (ref, shop_id)):
+                raise KeyError(f"{table[:-1].replace('_', ' ')} {ref} is not for this shop")
+        seq = self.q("SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM stops WHERE day=? AND staff_id=?", (day, staff_id))[0]["n"]
+        sid = self.x("INSERT INTO stops (day, staff_id, seq, shop_id, po_id, order_id, note, created_by, created_t) "
+                     "VALUES (?,?,?,?,?,?,?,?,?)", (day, staff_id, seq, shop_id, po_id, order_id, note, by, now()))
+        for pid, qty in lines:
+            self.x("INSERT INTO stop_items (stop_id, product_id, qty) VALUES (?,?,?)", (sid, pid, qty))
+        return sid
+
+    def _stop(self, stop_id, staff_id=None):
+        rows = self.q("SELECT * FROM stops WHERE id=?", (stop_id,))
+        if not rows or (staff_id is not None and rows[0]["staff_id"] != staff_id):
+            raise KeyError(f"unknown stop {stop_id}")
+        return rows[0]
+
+    def plan(self, day, staff_id=None):
+        """Per rider: the stops in order with planned and delivered pieces, and the totals done / remaining."""
+        riders = []
+        for s in self.db.staff():
+            if staff_id is not None and s["id"] != staff_id:
+                continue
+            stops = self.q("""SELECT st.*, sh.name AS shop, sh.lat, sh.lon, sh.area, sh.channel, po.number AS po_number
+                FROM stops st JOIN shops sh ON sh.id=st.shop_id LEFT JOIN purchase_orders po ON po.id=st.po_id
+                WHERE st.day=? AND st.staff_id=? ORDER BY st.seq, st.id""", (day, s["id"]))
+            if not stops and staff_id is None:
+                continue
+            for st in stops:
+                st["items"] = self.q("""SELECT si.product_id, p.name, si.qty,
+                      COALESCE((SELECT SUM(di.delivered) FROM delivery_items di WHERE di.delivery_id=? AND di.product_id=si.product_id), 0) AS delivered,
+                      COALESCE((SELECT SUM(di.returned) FROM delivery_items di WHERE di.delivery_id=? AND di.product_id=si.product_id), 0) AS returned
+                    FROM stop_items si JOIN products p ON p.id=si.product_id WHERE si.stop_id=?""",
+                                     (st["delivery_id"], st["delivery_id"], st["id"]))
+            n = {k: sum(st["status"] == k for st in stops) for k in ("pending", "done", "skipped")}
+            riders.append({"staff_id": s["id"], "name": s["name"], "day": day, "stops": stops, **n,
+                           "pieces_planned": sum(i["qty"] for st in stops for i in st["items"]),
+                           "pieces_delivered": sum(i["delivered"] for st in stops for i in st["items"]),
+                           "pieces_left": sum(i["qty"] for st in stops if st["status"] == "pending" for i in st["items"])})
+        return riders
+
+    def complete_stop(self, stop_id, items=None, staff_id=None, note="", t=None):
+        """Delivered: records a delivery with the real quantities (default: as planned). Sent twice (offline retry)
+        -> the first delivery stands."""
+        st = self._stop(stop_id, staff_id)
+        if st["status"] == "done":
+            return st["delivery_id"]
+        if st["status"] != "pending":
+            raise ValueError("this stop was marked not delivered")
+        if items is None:
+            items = [{"product_id": i["product_id"], "delivered": i["qty"]}
+                     for i in self.q("SELECT product_id, qty FROM stop_items WHERE stop_id=?", (stop_id,))]
+        t = t or now()
+        did = self.add_delivery(st["shop_id"], items, st["staff_id"], st["po_id"], st["order_id"], note or st["note"] or "", t)
+        self.x("UPDATE stops SET status='done', delivery_id=?, done_t=? WHERE id=?", (did, t, stop_id))
+        self.db.event(t, "delivered", st["staff_id"], st["shop_id"])
+        return did
+
+    def skip_stop(self, stop_id, reason, staff_id=None, note="", t=None):
+        st = self._stop(stop_id, staff_id)
+        if reason not in SKIP_REASONS:
+            raise ValueError(f"choose a reason: {', '.join(SKIP_REASONS)}")
+        if st["status"] == "done":
+            raise ValueError("this stop is already delivered")
+        t = t or now()
+        self.x("UPDATE stops SET status='skipped', skip_reason=?, note=COALESCE(NULLIF(?, ''), note), done_t=? WHERE id=?",
+               (reason, note, t, stop_id))
+        if st["status"] == "pending":
+            self.db.event(t, "not_delivered", st["staff_id"], st["shop_id"])
+
+    def reopen_stop(self, stop_id):
+        """Office: a stop marked not delivered goes back on the list (e.g. the rider will try again later)."""
+        if self._stop(stop_id)["status"] == "skipped":
+            self.x("UPDATE stops SET status='pending', skip_reason=NULL, done_t=NULL WHERE id=?", (stop_id,))
+
+    def delete_stop(self, stop_id):
+        if self._stop(stop_id)["status"] == "done":
+            raise ValueError("a delivered stop cannot be removed (its delivery is recorded)")
+        self.x("DELETE FROM stop_items WHERE stop_id=?", (stop_id,))
+        self.x("DELETE FROM stops WHERE id=?", (stop_id,))
+
+    def move_stop(self, stop_id, step):
+        """Swap with the previous (step -1) or next (+1) stop of the same rider and day."""
+        st = self._stop(stop_id)
+        other = self.q(f"SELECT id, seq FROM stops WHERE day=? AND staff_id=? AND seq {'<' if step < 0 else '>'} ? "
+                       f"ORDER BY seq {'DESC' if step < 0 else 'ASC'} LIMIT 1", (st["day"], st["staff_id"], st["seq"]))
+        if other:
+            self.x("UPDATE stops SET seq=? WHERE id=?", (other[0]["seq"], stop_id))
+            self.x("UPDATE stops SET seq=? WHERE id=?", (st["seq"], other[0]["id"]))
+
+    def plan_suggestions(self):
+        """What still has to go out and is not on anyone's list: open Pandamart POs (ordered - delivered - planned on
+        pending stops) and reseller orders that are new / confirmed / dispatched and on no pending or done stop."""
+        out = []
+        for po in self.pos("open"):
+            planned = {r["product_id"]: r["n"] for r in self.q(
+                "SELECT si.product_id, SUM(si.qty) AS n FROM stop_items si JOIN stops st ON st.id=si.stop_id "
+                "WHERE st.po_id=? AND st.status='pending' GROUP BY si.product_id", (po["id"],))}
+            items = [{"product_id": i["product_id"], "name": i["name"],
+                      "qty": i["ordered"] - i["delivered"] - planned.get(i["product_id"], 0)} for i in po["items"]]
+            items = [i for i in items if i["qty"] > 0]
+            if items:
+                out.append({"shop_id": po["shop_id"], "shop": po["shop"], "po_id": po["id"], "order_id": None,
+                            "label": f"Pandamart PO {po['number']}", "items": items})
+        for o in self.orders():
+            if o["status"] not in ("new", "confirmed", "dispatched"):
+                continue
+            if self.q("SELECT id FROM stops WHERE order_id=? AND status IN ('pending', 'done')", (o["id"],)):
+                continue
+            out.append({"shop_id": o["shop_id"], "shop": o["shop"], "po_id": None, "order_id": o["id"],
+                        "label": f"Order #{o['id']} ({o['status']})",
+                        "items": [{"product_id": i["product_id"], "name": i["name"], "qty": i["qty"]} for i in o["items"]]})
+        return out
 
     # ---------- stock and restock alerts ----------
     def stock(self, day=None):

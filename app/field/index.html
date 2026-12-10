@@ -83,7 +83,12 @@ const TX = {
     reason: "Reason", saveDelivery: "Save delivery", deliverySaved: "Delivery saved", deliveryQueued: "No connection: the delivery is saved and will be sent automatically.",
     deliveriesN: "{n} delivery(ies)", onBike: "On my motorcycle today", nothingLoaded: "Nothing loaded today.",
     loadedLeft: "{l} loaded · {d} delivered · {r} left",
-    reasons: { expired: "Expired", damaged: "Damaged / leaking", not_chilled: "Not kept cold", unsold: "Not sold", wrong_product: "Wrong product", other: "Other" } },
+    reasons: { expired: "Expired", damaged: "Damaged / leaking", not_chilled: "Not kept cold", unsold: "Not sold", wrong_product: "Wrong product", other: "Other" },
+    plan: "Today's deliveries", planNone: "No delivery list for today. Ask the office, or use the delivery form below.", planDone: "{d} of {n} shops done",
+    piecesLeft: "{a} of {b} pieces delivered · {c} left", here: "You are here", stDone: "delivered", stSkipped: "not delivered", stPending: "to do",
+    markDone: "Delivered", markSkip: "Could not deliver", why: "Why?", stopSaved: "Saved: {s}", stopQueued: "No connection: saved, it will be sent automatically.",
+    stopsN: "{n} stop update(s)", planHint: "Tap a shop to enter what you gave. The numbers start at the planned amount.",
+    skips: { shop_closed: "Shop closed", refused: "Shop refused", no_stock_left: "Nothing left on the motorcycle", no_time: "No time today", other: "Other" } },
   bn: { title: "শেলফসেন্স ফিল্ড", login: "লগ ইন", pinHint: "নিউট্রিকোকোর দেওয়া ৬ সংখ্যার পিন দিন।", logout: "লগ আউট", lang: "English",
     tracking: "রুট ট্র্যাকিং", on: "চালু", off: "বন্ধ", trackHint: "চলার সময় অ্যাপটি খোলা রাখুন: দোকানে পৌঁছালে ও বের হলে চেক-ইন ও চেক-আউট নিজে থেকেই হবে।",
     start: "ট্র্যাকিং শুরু", stop: "ট্র্যাকিং বন্ধ", waitGps: "GPS-এর অপেক্ষা…", at: "{s}-এ আছেন", checkedIn: "{s}-এ চেক-ইন হয়েছে। ফ্রিজের ভিডিও করতে ভুলবেন না।",
@@ -103,7 +108,12 @@ const TX = {
     reason: "কারণ", saveDelivery: "ডেলিভারি সংরক্ষণ", deliverySaved: "ডেলিভারি সংরক্ষণ হয়েছে", deliveryQueued: "ইন্টারনেট নেই: ডেলিভারি রাখা হয়েছে, সংযোগ ফিরলে নিজে থেকে পাঠানো হবে।",
     deliveriesN: "{n}টি ডেলিভারি", onBike: "আজ আমার মোটরসাইকেলে", nothingLoaded: "আজ কিছু তোলা হয়নি।",
     loadedLeft: "{l} তোলা · {d} দেওয়া · {r} বাকি",
-    reasons: { expired: "মেয়াদ শেষ", damaged: "ভাঙা / লিক", not_chilled: "ঠান্ডা রাখা হয়নি", unsold: "বিক্রি হয়নি", wrong_product: "ভুল পণ্য", other: "অন্যান্য" } }
+    reasons: { expired: "মেয়াদ শেষ", damaged: "ভাঙা / লিক", not_chilled: "ঠান্ডা রাখা হয়নি", unsold: "বিক্রি হয়নি", wrong_product: "ভুল পণ্য", other: "অন্যান্য" },
+    plan: "আজকের ডেলিভারি", planNone: "আজকের কোনো ডেলিভারি তালিকা নেই। অফিসে জিজ্ঞেস করুন, অথবা নিচের ডেলিভারি ফর্ম ব্যবহার করুন।", planDone: "{n}টি দোকানের মধ্যে {d}টি শেষ",
+    piecesLeft: "{b}টির মধ্যে {a}টি পিস দেওয়া · {c}টি বাকি", here: "আপনি এখানে আছেন", stDone: "দেওয়া হয়েছে", stSkipped: "দেওয়া হয়নি", stPending: "বাকি",
+    markDone: "দেওয়া হয়েছে", markSkip: "দেওয়া যায়নি", why: "কেন?", stopSaved: "সংরক্ষণ হয়েছে: {s}", stopQueued: "ইন্টারনেট নেই: রাখা হয়েছে, সংযোগ ফিরলে নিজে থেকে পাঠানো হবে।",
+    stopsN: "{n}টি দোকানের আপডেট", planHint: "দোকানে চাপ দিয়ে কী দিলেন তা লিখুন। সংখ্যাগুলো পরিকল্পনা অনুযায়ী আগে থেকে লেখা থাকে।",
+    skips: { shop_closed: "দোকান বন্ধ", refused: "দোকান নেয়নি", no_stock_left: "মোটরসাইকেলে কিছু বাকি নেই", no_time: "আজ সময় নেই", other: "অন্যান্য" } }
 };
 const VERDICT = { en: { ok: "ok", review: "review", "re-audit": "re-audit" }, bn: { ok: "ঠিক আছে", review: "যাচাই দরকার", "re-audit": "আবার অডিট" } };
 let LANG = localStorage.getItem("ss_lang") === "bn" ? "bn" : "en";
@@ -115,7 +125,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const S = { me: null, shops: [], tracking: false, watch: null, wake: null, fix: null, lastSent: 0, visitShop: null, log: [],
   outbox: { videos: 0, pings: 0, deliveries: 0 }, sending: null, mine: [], open: null, install: null,
-  products: [], pos: [], orders: [], bike: null, dshop: null };
+  products: [], pos: [], orders: [], bike: null, dshop: null, plan: null, openStop: null };
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts, headers: opts.body ? { "Content-Type": "application/json" } : {} });
@@ -153,7 +163,7 @@ const boxDel = id => box("readwrite", s => s.delete(id));
 async function countOutbox() {
   const all = await boxAll().catch(() => []);
   S.outbox = { videos: all.filter(i => i.kind === "video").length, pings: all.filter(i => i.kind === "ping").length,
-    deliveries: all.filter(i => i.kind === "delivery").length };
+    deliveries: all.filter(i => i.kind === "delivery").length, stops: all.filter(i => i.kind === "stop").length };
   refresh("outbox", outboxHtml());
 }
 /* Sends everything in the outbox, oldest first: GPS points before newer ones, then videos one at a time. */
@@ -166,6 +176,10 @@ async function flush() {
         try { handleEvents((await api("/api/locations", { method: "POST", body: JSON.stringify(item.data) })).events); }
         catch (e) { if (!e.status) break; }  // no connection: try again later; a refused point (e.g. too old) is dropped
         await boxDel(item.id);
+      } else if (item.kind === "stop") {
+        try { await api("/api/stops/" + item.stop_id + "/" + item.action, { method: "POST", body: JSON.stringify(item.data) }); }
+        catch (e) { if (!e.status) break; toast(e.message); }
+        await boxDel(item.id); loadPlan(); loadBike();
       } else if (item.kind === "delivery") {
         try { await api("/api/deliveries", { method: "POST", body: JSON.stringify(item.data) }); toast(t("deliverySaved")); }
         catch (e) { if (!e.status) break; toast(e.message); }
@@ -195,7 +209,7 @@ function upload(item) {
   });
 }
 window.addEventListener("online", flush);
-setInterval(() => { if (S.outbox.videos + S.outbox.pings + S.outbox.deliveries) flush(); }, 30000);
+setInterval(() => { if (S.outbox.videos + S.outbox.pings + S.outbox.deliveries + (S.outbox.stops || 0)) flush(); }, 30000);
 
 /* ---------- screens ---------- */
 function render() {
@@ -217,6 +231,7 @@ function render() {
       '<section class="card"><div class="row"><h2>' + t("tracking") + '</h2><span style="flex:0" class="chip ' + (S.tracking ? "ok" : "warn") + '">' + t(S.tracking ? "on" : "off") + "</span></div>" +
       '<p class="muted">' + t("trackHint") + '</p><button id="track" class="' + (S.tracking ? "danger" : "primary") + '">' + t(S.tracking ? "stop" : "start") + "</button>" +
       '<p class="muted" id="fix">' + fixText() + '</p><p id="here">' + hereText() + '</p><div class="log" id="log">' + logHtml() + "</div></section>") +
+    (S.me.role === "staff" ? '<section class="card" id="plan">' + planHtml() + "</section>" : "") +
     '<section class="card"><h2>' + t("video") + '</h2><p class="muted">' + t("videoHint") + "</p>" +
     '<select id="shop">' + opts + "</select>" +
     (canRecord ? '<button class="primary" id="record">' + t("recordApp") + "</button>" : '<p class="muted">' + t("noCamera") + "</p>") +
@@ -231,6 +246,62 @@ function fixText() {
 }
 function hereText() { return S.visitShop ? '<span class="chip ok">' + esc(t("at", { s: shopName(S.visitShop) })) + "</span>" : ""; }
 function logHtml() { return S.log.map(l => "<div>" + esc(l) + "</div>").join(""); }
+/* Today's delivery list made by the office: tap a shop, enter what was given (starts at the planned amount) and
+   what was taken back, then "Delivered"; or "Could not deliver" with a reason. Works offline (outbox). */
+function planHtml() {
+  const stops = S.plan?.stops || [];
+  if (!stops.length) return "<h2>" + t("plan") + '</h2><p class="muted">' + t("planNone") + "</p>";
+  const p = S.plan, n = stops.length, d = p.done + p.skipped;
+  const reasons = Object.entries(TX[LANG].reasons).map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>").join("");
+  const skips = Object.entries(TX[LANG].skips).map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>").join("");
+  return '<div class="row"><h2>' + t("plan") + '</h2><span style="flex:0" class="chip ' + (d === n ? "ok" : "warn") + '">' + t("planDone", { d: num(d), n: num(n) }) + "</span></div>" +
+    '<div class="bar"><i style="width:' + Math.round(100 * p.pieces_delivered / Math.max(1, p.pieces_planned)) + '%"></i></div>' +
+    '<p class="muted">' + t("piecesLeft", { a: num(p.pieces_delivered), b: num(p.pieces_planned), c: num(p.pieces_left) }) + "</p>" +
+    (stops.some(s => s.status === "pending") ? '<p class="muted">' + t("planHint") + "</p>" : "") +
+    stops.map((s, i) => {
+      const cls = { done: "ok", skipped: "bad", pending: "" }[s.status], here = s.status === "pending" && s.shop_id === S.visitShop;
+      const what = s.items.map(it => esc(it.name) + " × " + num(s.status === "done" ? it.delivered + "/" + it.qty : it.qty)).join(", ");
+      let body = "";
+      if (S.openStop === s.id && s.status === "pending") {
+        body = '<form class="stopForm" data-stop="' + s.id + '" style="display:flex;flex-direction:column;gap:8px">' + s.items.map(it =>
+          '<div class="row" style="flex-wrap:wrap"><b style="flex-basis:100%">' + esc(it.name) + "</b>" +
+          '<label class="muted">' + t("delivered") + '<input type="number" min="0" inputmode="numeric" name="d' + it.product_id + '" value="' + it.qty + '"></label>' +
+          '<label class="muted">' + t("returned") + '<input type="number" min="0" inputmode="numeric" name="r' + it.product_id + '"></label>' +
+          '<label class="muted">' + t("reason") + '<select name="w' + it.product_id + '">' + reasons + "</select></label></div>").join("") +
+          '<button class="primary" type="submit">' + t("markDone") + "</button>" +
+          '<div class="row"><select name="skip">' + skips + '</select><button type="button" class="danger" data-skip="' + s.id + '">' + t("markSkip") + "</button></div></form>";
+      }
+      return '<div class="item" data-stop="' + s.id + '"' + (here ? ' style="outline:2px solid var(--ok)"' : "") + '><div class="row"><span><b>' + num(i + 1) + ". " + esc(s.shop) + "</b>" +
+        (s.po_number ? ' <span class="muted">PO ' + esc(s.po_number) + "</span>" : "") + '<br><span class="muted">' + what + "</span>" +
+        (here ? '<br><span class="ok">' + t("here") + "</span>" : "") + (s.status === "skipped" ? '<br><span class="muted">' + esc(TX[LANG].skips[s.skip_reason] || s.skip_reason) + "</span>" : "") +
+        '</span><span style="flex:0" class="chip ' + cls + '">' + t({ done: "stDone", skipped: "stSkipped", pending: "stPending" }[s.status]) + "</span></div>" + body + "</div>";
+    }).join("");
+}
+async function loadPlan() {
+  if (S.me?.role !== "staff") return;
+  try { S.plan = (await api("/api/plan"))[0] || null; localStorage.setItem("ss_plan", JSON.stringify({ day: today(), plan: S.plan })); }
+  catch (e) { const c = JSON.parse(localStorage.getItem("ss_plan") || "null"); if (c && c.day === today()) S.plan = c.plan; }
+  refresh("plan", planHtml());
+}
+/* Marks a stop on the phone at once (also offline), then tells the server or queues it in the outbox. */
+async function stopAction(id, action, data) {
+  const s = S.plan.stops.find(x => x.id === id);
+  if (action === "done") {
+    s.status = "done";
+    for (const it of s.items) { const r = (data.items || []).find(x => x.product_id === it.product_id); it.delivered = r ? r.delivered : 0; }
+  } else { s.status = "skipped"; s.skip_reason = data.reason; }
+  const p = S.plan;
+  p.done = p.stops.filter(x => x.status === "done").length; p.skipped = p.stops.filter(x => x.status === "skipped").length;
+  p.pieces_delivered = p.stops.reduce((a, x) => a + x.items.reduce((b, it) => b + (it.delivered || 0), 0), 0);
+  p.pieces_left = p.stops.filter(x => x.status === "pending").reduce((a, x) => a + x.items.reduce((b, it) => b + it.qty, 0), 0);
+  S.openStop = null; refresh("plan", planHtml());
+  localStorage.setItem("ss_plan", JSON.stringify({ day: today(), plan: S.plan }));
+  try { await api("/api/stops/" + id + "/" + action, { method: "POST", body: JSON.stringify(data) }); toast(t("stopSaved", { s: s.shop })); loadPlan(); loadBike(); }
+  catch (e) {
+    if (e.status) { toast(e.message); return loadPlan(); }
+    await boxAdd({ kind: "stop", stop_id: id, action, data }); await countOutbox(); toast(t("stopQueued"));
+  }
+}
 /* Delivery at a shop: delivered and taken-back quantities per product, optionally for a Pandamart PO or a
    reseller order of that shop; plus what is still on the motorcycle today. */
 function deliveryHtml() {
@@ -269,9 +340,9 @@ async function saveDelivery(form) {
   form.reset(); await loadBike(); render();
 }
 function outboxHtml() {
-  const { videos, pings, deliveries } = S.outbox;
-  if (!videos && !pings && !deliveries && S.sending === null) return "";
-  const parts = [videos && t("videosN", { n: num(videos) }), deliveries && t("deliveriesN", { n: num(deliveries) }),
+  const { videos, pings, deliveries, stops } = S.outbox;
+  if (!videos && !pings && !deliveries && !stops && S.sending === null) return "";
+  const parts = [videos && t("videosN", { n: num(videos) }), deliveries && t("deliveriesN", { n: num(deliveries) }), stops && t("stopsN", { n: num(stops) }),
     pings && t("pointsN", { n: num(pings) })].filter(Boolean).join(" · ");
   return '<section class="card"><div class="row"><h2>' + t("outbox") + '</h2><button class="small" style="flex:0" id="flush">' + t("sendNow") + "</button></div>" +
     "<p>" + parts + "</p>" + (S.sending !== null ? '<div class="bar"><i style="width:' + S.sending + '%"></i></div><p class="muted">' + t("uploading", { p: num(S.sending) }) + "</p>"
@@ -356,8 +427,9 @@ function distM(a, b) {
 document.addEventListener("visibilitychange", async () => {  // the screen lock releases the wake lock: take it again
   if (document.visibilityState !== "visible") return;
   if (S.tracking) { try { S.wake = await navigator.wakeLock?.request("screen"); } catch (e) { /* ignore */ } }
-  flush(); loadMine();
+  flush(); loadMine(); if (!S.openStop) loadPlan();
 });
+setInterval(() => { if (S.me && !S.openStop && !document.hidden) loadPlan(); }, 60000);  // stops the office adds during the day
 
 /* ---------- fridge videos: every video goes through the outbox, so nothing is lost without a connection ---------- */
 async function queueVideo(blob, source, captured, ticket, shopId) {
@@ -429,13 +501,27 @@ async function openCamera() {
 document.addEventListener("change", e => { if (e.target.id === "dshop") { S.dshop = +e.target.value; render(); } });
 document.addEventListener("submit", async e => {
   if (e.target.id === "deliveryForm") { e.preventDefault(); return saveDelivery(e.target); }
+  if (e.target.classList.contains("stopForm")) {
+    e.preventDefault();
+    const id = +e.target.dataset.stop, f = new FormData(e.target), s = S.plan.stops.find(x => x.id === id);
+    const items = s.items.map(it => ({ product_id: it.product_id, delivered: +f.get("d" + it.product_id) || 0, returned: +f.get("r" + it.product_id) || 0,
+      return_reason: f.get("w" + it.product_id) })).filter(i => i.delivered || i.returned);
+    if (!items.length) return;
+    return stopAction(id, "done", { items, t: new Date().toISOString() });
+  }
   if (e.target.id !== "loginForm") return;
   e.preventDefault();
   try { S.me = await api("/api/login", { method: "POST", body: JSON.stringify({ pin: $("pin").value }) }); await start(); }
   catch (err) { $("loginErr").textContent = err.message; }
 });
 document.addEventListener("click", async e => {
+  if (e.target.closest("form.stopForm") && !e.target.closest("[data-skip]")) return;  // typing in the stop form
   const el = e.target.closest("button, .item"); if (!el) return;
+  if (el.dataset.skip) {
+    const id = +el.dataset.skip, reason = el.closest("form").querySelector("[name=skip]").value;
+    return stopAction(id, "skip", { reason, t: new Date().toISOString() });
+  }
+  if (el.dataset.stop && el.classList.contains("item")) { const id = +el.dataset.stop; S.openStop = S.openStop === id ? null : id; return refresh("plan", planHtml()); }
   if (el.id === "track") S.tracking ? stopTracking() : startTracking();
   if (el.id === "record") openCamera();
   if (el.id === "flush") flush();
@@ -463,6 +549,7 @@ async function start() {
       localStorage.setItem("ss_products", JSON.stringify(S.products));
       await loadBike();
     } catch (e) { S.products = JSON.parse(localStorage.getItem("ss_products") || "[]"); }
+    await loadPlan();
   }
   render(); await countOutbox(); flush(); loadMine();
 }

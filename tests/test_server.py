@@ -355,3 +355,25 @@ def test_ask_needs_finished_audit_and_reports_ai_offline(server):
     wait_done(base, r["id"])
     code, body = call(f"{base}/api/ask", json.dumps({"id": r["id"], "question": "How many keyframes?"}).encode())
     assert code == 503 and "not running" in body["error"]
+
+
+def test_delivery_plan_roles(server):
+    base, _ = server
+    cup = call(f"{base}/api/products")[1][0]["id"]
+    shops = {s["name"]: s["id"] for s in call(f"{base}/api/shops")[1]}
+    staff = {s["name"]: s["id"] for s in call(f"{base}/api/staff")[1]}
+    code, st = post(f"{base}/api/stops", {"staff_id": staff["Rahim Uddin"], "shop_id": shops["Al-Madina Store"],
+                                           "items": [{"product_id": cup, "qty": 24}]})
+    assert code == 201
+    _, rider = login(base, PINS["Rahim Uddin"])
+    mine = call(f"{base}/api/plan", op=rider)[1]
+    assert len(mine) == 1 and mine[0]["stops"][0]["id"] == st["id"]
+    assert post(f"{base}/api/stops", {"staff_id": staff["Rahim Uddin"], "shop_id": 1, "items": []}, op=rider)[0] == 403
+    assert post(f"{base}/api/stops/{st['id']}/delete", {}, op=rider)[0] == 403
+    other = next(n for n in PINS if n not in ("Rahim Uddin", "NutriCoco office") and "reseller" not in n)
+    _, rider2 = login(base, PINS[other])
+    assert post(f"{base}/api/stops/{st['id']}/done", {}, op=rider2)[0] == 400                # not their stop
+    assert post(f"{base}/api/stops/{st['id']}/done", {"items": [{"product_id": cup, "delivered": 20}]}, op=rider)[0] == 200
+    plan = call(f"{base}/api/plan")[1]
+    assert [(p["name"], p["done"], p["pieces_delivered"]) for p in plan] == [("Rahim Uddin", 1, 20)]
+    assert call(f"{base}/api/events?after=0")[1][-1]["kind"] == "delivered"

@@ -97,3 +97,58 @@ def test_restock_alerts(b):
     old = "2026-01-01T00:00:00+00:00"
     b.x("UPDATE deliveries SET t=?", (old,))
     assert {a["shop"]: a["reasons"] for a in b.restock()}["Al-Madina Store"] == ["no delivery for more than 2 days"]
+
+
+def test_delivery_plan_done_skipped_and_remaining(b):
+    day = b.db.today()
+    po = b.add_po("PM-77", b.panda, [{"product_id": b.cup, "qty": 60}])
+    s1 = b.add_stop(day, b.rahim, b.shop, [{"product_id": b.cup, "qty": 24}])
+    s2 = b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 60}], po_id=po)
+    s3 = b.add_stop(day, b.rahim, b.reseller, [{"product_id": b.box, "qty": 2}])
+    p = b.plan(day)[0]
+    assert [s["id"] for s in p["stops"]] == [s1, s2, s3] and (p["pending"], p["pieces_planned"], p["pieces_left"]) == (3, 86, 86)
+    # delivered as planned (no quantities sent), then the offline retry does not record it twice
+    did = b.complete_stop(s1, staff_id=b.rahim)
+    assert b.complete_stop(s1, staff_id=b.rahim) == did and len(b.deliveries(shop_id=b.shop)) == 1
+    # fewer than planned, for the PO: the PO shows the shortfall
+    b.complete_stop(s2, [{"product_id": b.cup, "delivered": 54, "returned": 2, "return_reason": "expired"}], staff_id=b.rahim)
+    assert b.compare_po(po)[0]["difference"] == -6
+    b.skip_stop(s3, "shop_closed", staff_id=b.rahim)
+    p = b.plan(day)[0]
+    assert (p["done"], p["skipped"], p["pending"], p["pieces_delivered"], p["pieces_left"]) == (2, 1, 0, 78, 0)
+    assert p["stops"][1]["items"][0]["delivered"] == 54 and p["stops"][1]["po_number"] == "PM-77"
+    assert [e["kind"] for e in b.db.events_since()] == ["delivered", "delivered", "not_delivered"]
+    b.reopen_stop(s3)
+    assert b.plan(day)[0]["pending"] == 1
+
+
+def test_plan_rules(b):
+    day = b.db.today()
+    other = b.db.add_staff("Karim")
+    s1 = b.add_stop(day, b.rahim, b.shop, [{"product_id": b.cup, "qty": 10}])
+    s2 = b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 10}])
+    with pytest.raises(KeyError):
+        b.complete_stop(s1, staff_id=other)            # not Karim's stop
+    with pytest.raises(ValueError):
+        b.skip_stop(s1, "because", staff_id=b.rahim)   # unknown reason
+    with pytest.raises(KeyError):
+        b.add_stop(day, b.rahim, b.shop, [{"product_id": b.cup, "qty": 5}], po_id=b.add_po("X", b.panda, [{"product_id": b.cup, "qty": 1}]))
+    b.move_stop(s2, -1)
+    assert [s["id"] for s in b.plan(day)[0]["stops"]] == [s2, s1]
+    b.complete_stop(s1, staff_id=b.rahim)
+    with pytest.raises(ValueError):
+        b.delete_stop(s1)                               # delivered: stays on record
+    b.delete_stop(s2)
+    assert [s["id"] for s in b.plan(day, b.rahim)[0]["stops"]] == [s1]
+    assert b.plan(day, other)[0]["stops"] == []        # a rider without stops gets an empty list
+
+
+def test_plan_suggestions(b):
+    day = b.db.today()
+    po = b.add_po("PM-1", b.panda, [{"product_id": b.cup, "qty": 60}])
+    o = b.add_order(b.reseller, [{"product_id": b.box, "qty": 3}])
+    sug = b.plan_suggestions()
+    assert [(x["po_id"], x["order_id"], x["items"][0]["qty"]) for x in sug] == [(po, None, 60), (None, o, 3)]
+    b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 40}], po_id=po)   # 40 of 60 planned
+    b.add_stop(day, b.rahim, b.reseller, [{"product_id": b.box, "qty": 3}], order_id=o)
+    assert [(x["po_id"], x["items"][0]["qty"]) for x in b.plan_suggestions()] == [(po, 20)]
