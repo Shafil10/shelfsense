@@ -26,6 +26,8 @@ API (JSON unless noted):
   POST /api/stops {"day", "staff_id", "shop_id", "items", "po_id"?, "order_id"?}   (office)
   POST /api/stops/<id>/done {"items"?: delivered/returned, "t"?}   /skip {"reason"}   (rider: own stops; office)
   POST /api/stops/<id>/reopen | delete | up | down   (office)
+  GET  /api/outlets?day=..    per outlet: orders received, open orders + remaining, riders, delivered, shop stock
+  GET  /api/outlets/<id>/history   last 50 deliveries (rider, quantities, counted stock) + current shop stock
 
 Usage (project root, venv active; Ollama running for /api/ask):
   python -m src.server.app              # http://localhost:8000 on this PC, http://<PC IPv4>:8000 on the Wi-Fi
@@ -585,6 +587,12 @@ def make_handler(store, site=SITE):
                                                else (int(qs["staff_id"]) if qs.get("staff_id") else None)))
             if url.path == "/api/plan/suggestions":
                 return self.send_json(biz.plan_suggestions())
+            if url.path == "/api/outlets":  # office: orders, riders, deliveries and stock per outlet for one day
+                return self.send_json(biz.outlets(qs.get("day")))
+            m = re.fullmatch(r"/api/outlets/(\d+)/history", url.path)
+            if m:
+                return self.send_json({"deliveries": biz.deliveries(shop_id=int(m.group(1)))[:50],
+                                       "stock": biz.shop_stock(int(m.group(1)))})
             if url.path.startswith("/api/"):
                 return self.send_json({"error": "not found"}, 404)
             return super().do_GET()

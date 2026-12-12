@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS deliveries (
   visit_id INTEGER, po_id INTEGER REFERENCES purchase_orders(id), order_id INTEGER REFERENCES orders(id), note TEXT);
 CREATE TABLE IF NOT EXISTS delivery_items (
   delivery_id INTEGER NOT NULL REFERENCES deliveries(id), product_id INTEGER NOT NULL REFERENCES products(id),
-  delivered INTEGER DEFAULT 0, returned INTEGER DEFAULT 0, return_reason TEXT);
+  delivered INTEGER DEFAULT 0, returned INTEGER DEFAULT 0, return_reason TEXT, stock_found INTEGER);
 CREATE TABLE IF NOT EXISTS stops (
   id INTEGER PRIMARY KEY, day TEXT NOT NULL, staff_id INTEGER NOT NULL REFERENCES staff(id), seq INTEGER NOT NULL,
   shop_id INTEGER NOT NULL REFERENCES shops(id), po_id INTEGER REFERENCES purchase_orders(id), order_id INTEGER REFERENCES orders(id),
@@ -69,6 +69,9 @@ class Business:
         self.db, self.cfg, self.q, self.x = db, cfg, db.q, db.x
         with db.lock, db.con:
             db.con.executescript(SCHEMA)
+            cols = [r[1] for r in db.con.execute("PRAGMA table_info(delivery_items)")]
+            if "stock_found" not in cols:  # databases made before 2026-12-13
+                db.con.execute("ALTER TABLE delivery_items ADD COLUMN stock_found INTEGER")
 
     def _items(self, items, field="qty", allow_zero=False):
         """[(product_id, qty), ...] with checked numbers; at least one line."""
@@ -118,7 +121,7 @@ class Business:
         if day:
             sql += " WHERE d.t>=? AND d.t<?"
             args += self.db.day_range(day)
-        rows = self.q(sql + " ORDER BY d.t DESC", args)
+        rows = self.q(sql + " ORDER BY d.t DESC, d.id DESC", args)
         for r in rows:
             r["items"] = self.q("SELECT di.product_id, p.name, di.qty FROM dispatch_items di JOIN products p ON p.id=di.product_id "
                                 "WHERE di.dispatch_id=?", (r["id"],))
@@ -131,16 +134,20 @@ class Business:
         lines = []
         for it in items or []:
             pid, delivered, returned = int(it["product_id"]), int(it.get("delivered") or 0), int(it.get("returned") or 0)
-            if delivered < 0 or returned < 0:
+            found = it.get("stock_found")
+            found = int(found) if found not in (None, "") else None  # counted in the shop before delivering
+            if delivered < 0 or returned < 0 or (found is not None and found < 0):
                 raise ValueError("quantities cannot be negative")
-            if not delivered and not returned:
+            if found is not None and returned > found:
+                raise ValueError("cannot take back more than was found in the shop")
+            if not delivered and not returned and found is None:
                 continue
             reason = it.get("return_reason") if returned else None
             if returned and reason not in RETURN_REASONS:
                 raise ValueError(f"choose a return reason: {', '.join(RETURN_REASONS)}")
             if not self.q("SELECT id FROM products WHERE id=?", (pid,)):
                 raise KeyError(f"unknown product {pid}")
-            lines.append((pid, delivered, returned, reason))
+            lines.append((pid, delivered, returned, reason, found))
         if not lines:
             raise ValueError("add at least one product delivered or returned")
         for ref, table in ((po_id, "purchase_orders"), (order_id, "orders")):
@@ -150,9 +157,9 @@ class Business:
         t = t or now()
         did = self.x("INSERT INTO deliveries (t, staff_id, shop_id, visit_id, po_id, order_id, note) VALUES (?,?,?,?,?,?,?)",
                      (t, staff_id, shop_id, visit["id"] if visit and visit["shop_id"] == shop_id else None, po_id, order_id, note))
-        for pid, delivered, returned, reason in lines:
-            self.x("INSERT INTO delivery_items (delivery_id, product_id, delivered, returned, return_reason) VALUES (?,?,?,?,?)",
-                   (did, pid, delivered, returned, reason))
+        for pid, delivered, returned, reason, found in lines:
+            self.x("INSERT INTO delivery_items (delivery_id, product_id, delivered, returned, return_reason, stock_found) VALUES (?,?,?,?,?,?)",
+                   (did, pid, delivered, returned, reason, found))
         if order_id is not None:
             self.set_order_status(order_id, "delivered")
         return did
@@ -168,10 +175,12 @@ class Business:
             if val is not None:
                 sql += f" AND {col}=?"
                 args.append(val)
-        rows = self.q(sql + " ORDER BY d.t DESC", args)
+        rows = self.q(sql + " ORDER BY d.t DESC, d.id DESC", args)
         for r in rows:
-            r["items"] = self.q("SELECT di.product_id, p.name, di.delivered, di.returned, di.return_reason FROM delivery_items di "
+            r["items"] = self.q("SELECT di.product_id, p.name, di.delivered, di.returned, di.return_reason, di.stock_found FROM delivery_items di "
                                 "JOIN products p ON p.id=di.product_id WHERE di.delivery_id=?", (r["id"],))
+            for i in r["items"]:  # stock in the shop right after this delivery (only when the rider counted)
+                i["stock_after"] = i["stock_found"] + i["delivered"] - i["returned"] if i["stock_found"] is not None else None
         return rows
 
     # ---------- Pandamart purchase orders ----------
@@ -374,6 +383,62 @@ class Business:
                         "label": f"Order #{o['id']} ({o['status']})",
                         "items": [{"product_id": i["product_id"], "name": i["name"], "qty": i["qty"]} for i in o["items"]]})
         return out
+
+    # ---------- per outlet (requirements from NutriCoco's delivery worker, 2026-12-13) ----------
+    def shop_stock(self, shop_id):
+        """Stock in the shop per product after the last delivery where the rider counted it: counted + delivered -
+        taken back. Sales since then are unknown, so it is shown with its time and rider."""
+        out = []
+        for p in self.products():
+            r = self.q("""SELECT d.t, st.name AS staff, di.stock_found, di.delivered, di.returned FROM delivery_items di
+                JOIN deliveries d ON d.id=di.delivery_id LEFT JOIN staff st ON st.id=d.staff_id
+                WHERE d.shop_id=? AND di.product_id=? AND di.stock_found IS NOT NULL ORDER BY d.t DESC, d.id DESC LIMIT 1""",
+                       (shop_id, p["id"]))
+            if r:
+                r = r[0]
+                out.append({"product_id": p["id"], "name": p["name"], "counted": r["stock_found"], "delivered": r["delivered"],
+                            "returned": r["returned"], "after": r["stock_found"] + r["delivered"] - r["returned"],
+                            "t": r["t"], "staff": r["staff"]})
+        return out
+
+    def outlets(self, day=None):
+        """One row per outlet: orders received that day, open orders with what is still to deliver, the riders on
+        that day's list for it, what was delivered that day and by whom, the last delivery and the shop's stock."""
+        day = day or self.db.today()
+        start, end = self.db.day_range(day)
+        pos, orders = self.pos(), self.orders()
+        rows = []
+        for s in self.db.shops():
+            sp = [p for p in pos if p["shop_id"] == s["id"]]
+            so = [o for o in orders if o["shop_id"] == s["id"]]
+            received = [{"kind": "po", "ref": p["number"], "pieces": sum(i["ordered"] for i in p["items"])} for p in sp if p["po_date"] == day] + \
+                       [{"kind": "order", "ref": f"#{o['id']}", "pieces": sum(i["qty"] for i in o["items"])} for o in so if start <= o["t"] < end]
+            open_ = []
+            for p in sp:
+                if p["status"] == "open" and p["result"] != "complete":
+                    o_, d_ = sum(i["ordered"] for i in p["items"]), sum(i["delivered"] for i in p["items"])
+                    open_.append({"kind": "po", "ref": p["number"], "ordered": o_, "delivered": d_, "remaining": max(0, o_ - d_)})
+            for o in so:
+                if o["status"] in ("new", "confirmed", "dispatched"):
+                    q = sum(i["qty"] for i in o["items"])
+                    open_.append({"kind": "order", "ref": f"#{o['id']}", "status": o["status"], "ordered": q, "delivered": 0, "remaining": q})
+            stops = self.q("""SELECT st.status, st.staff_id, sf.name AS staff, COALESCE(SUM(si.qty), 0) AS pieces FROM stops st
+                JOIN staff sf ON sf.id=st.staff_id LEFT JOIN stop_items si ON si.stop_id=st.id
+                WHERE st.day=? AND st.shop_id=? GROUP BY st.id""", (day, s["id"]))
+            dels = self.deliveries(day, s["id"])
+            last = self.deliveries(shop_id=s["id"])[:1]
+            rows.append({
+                "shop_id": s["id"], "shop": s["name"], "area": s["area"], "channel": s["channel"],
+                "orders_received": len(received), "pieces_ordered": sum(r["pieces"] for r in received), "received": received,
+                "open_orders": open_, "remaining_to_deliver": sum(o["remaining"] for o in open_),
+                "assigned": [{"staff": x["staff"], "status": x["status"], "pieces": x["pieces"]} for x in stops],
+                "delivered_today": sum(i["delivered"] for d in dels for i in d["items"]),
+                "delivered_by": sorted({d["staff"] for d in dels if d["staff"]}),
+                "last_delivery": {"t": last[0]["t"], "staff": last[0]["staff"],
+                                  "pieces": sum(i["delivered"] for i in last[0]["items"])} if last else None,
+                "stock": self.shop_stock(s["id"]),
+            })
+        return rows
 
     # ---------- stock and restock alerts ----------
     def stock(self, day=None):

@@ -152,3 +152,37 @@ def test_plan_suggestions(b):
     b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 40}], po_id=po)   # 40 of 60 planned
     b.add_stop(day, b.rahim, b.reseller, [{"product_id": b.box, "qty": 3}], order_id=o)
     assert [(x["po_id"], x["items"][0]["qty"]) for x in b.plan_suggestions()] == [(po, 20)]
+
+
+def test_shop_stock_after_counted_delivery(b):
+    # rider counts 5 cups in the shop, delivers 20, takes 2 expired back -> 23 in the shop
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 20, "returned": 2, "return_reason": "expired", "stock_found": 5}], staff_id=b.rahim)
+    st = b.shop_stock(b.shop)
+    assert [(x["name"], x["counted"], x["after"], x["staff"]) for x in st] == [("Coco Fresh cup", 5, 23, "Rahim")]
+    assert b.deliveries(shop_id=b.shop)[0]["items"][0]["stock_after"] == 23
+    # a later delivery without a count does not invent a stock figure; the last counted one stays
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 10}], staff_id=b.rahim)
+    assert b.shop_stock(b.shop)[0]["after"] == 23 and b.deliveries(shop_id=b.shop)[0]["items"][0]["stock_after"] is None
+    # a stock check without delivering is allowed; taking back more than was found is not
+    b.add_delivery(b.shop, [{"product_id": b.cup, "stock_found": 7}], staff_id=b.rahim)
+    assert b.shop_stock(b.shop)[0]["after"] == 7
+    with pytest.raises(ValueError):
+        b.add_delivery(b.shop, [{"product_id": b.cup, "returned": 9, "return_reason": "expired", "stock_found": 3}])
+
+
+def test_outlets_summary(b):
+    day = b.db.today()
+    karim = b.db.add_staff("Karim")
+    po = b.add_po("PM-9", b.panda, [{"product_id": b.cup, "qty": 50}])
+    b.add_order(b.reseller, [{"product_id": b.box, "qty": 4}])
+    s1 = b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 30}], po_id=po)
+    b.add_stop(day, karim, b.reseller, [{"product_id": b.box, "qty": 4}])
+    b.complete_stop(s1, [{"product_id": b.cup, "delivered": 30, "stock_found": 4}])
+    rows = {r["shop"]: r for r in b.outlets(day)}
+    p = rows["Pandamart Mirpur"]
+    assert (p["orders_received"], p["pieces_ordered"], p["remaining_to_deliver"], p["delivered_today"]) == (1, 50, 20, 30)
+    assert p["delivered_by"] == ["Rahim"] and p["assigned"] == [{"staff": "Rahim", "status": "done", "pieces": 30}]
+    assert p["stock"][0]["after"] == 34 and p["last_delivery"]["pieces"] == 30
+    r = rows["Mirpur Wholesale"]
+    assert (r["orders_received"], r["remaining_to_deliver"], r["assigned"][0]["staff"], r["delivered_today"]) == (1, 4, "Karim", 0)
+    assert rows["Al-Madina Store"]["orders_received"] == 0 and rows["Al-Madina Store"]["stock"] == []

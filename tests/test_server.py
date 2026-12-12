@@ -377,3 +377,12 @@ def test_delivery_plan_roles(server):
     plan = call(f"{base}/api/plan")[1]
     assert [(p["name"], p["done"], p["pieces_delivered"]) for p in plan] == [("Rahim Uddin", 1, 20)]
     assert call(f"{base}/api/events?after=0")[1][-1]["kind"] == "delivered"
+
+
+def test_outlets_are_office_only(server):
+    base, _ = server
+    code, rows = call(f"{base}/api/outlets")
+    assert code == 200 and {"shop", "orders_received", "remaining_to_deliver", "stock", "assigned"} <= set(rows[0])
+    assert call(f"{base}/api/outlets/{rows[0]['shop_id']}/history")[0] == 200
+    _, rider = login(base, PINS["Rahim Uddin"])
+    assert call(f"{base}/api/outlets", op=rider)[0] == 403

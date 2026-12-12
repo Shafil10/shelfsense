@@ -34,6 +34,7 @@ select option { background: var(--card); }
 table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; } td.r, th.r { text-align: right; }
+table.wrap td, table.wrap th { white-space: normal; }
 tr.click { cursor: pointer; } tr.click:hover { background: rgba(120, 180, 255, .06); }
 .chip { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: .78rem; font-weight: 600; border: 1px solid currentColor; }
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
@@ -60,7 +61,7 @@ tr.click { cursor: pointer; } tr.click:hover { background: rgba(120, 180, 255, .
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const TABS = [["live", "Live"], ["today", "Today"], ["orders", "Orders"], ["stock", "Stock"], ["shops", "Shops"], ["audits", "Audits"], ["settings", "Settings"]];
+const TABS = [["live", "Live"], ["today", "Today"], ["outlets", "Outlets"], ["orders", "Orders"], ["stock", "Stock"], ["shops", "Shops"], ["audits", "Audits"], ["settings", "Settings"]];
 const REASONS = { expired: "Expired", damaged: "Damaged / leaking", not_chilled: "Not kept cold", unsold: "Not sold", wrong_product: "Wrong product", other: "Other" };
 const STATUS = ["new", "confirmed", "dispatched", "delivered", "cancelled"];
 const S = { me: null, tab: "live", shops: [], staff: [], day: localDay(), lastEvent: 0, map: null, layers: null, timer: null, audit: null, edit: null, history: null };
@@ -202,6 +203,36 @@ VIEWS.today = async function () {
   await showPlan();
   if (S.day === localDay()) S.timer = setInterval(() => showPlan().catch(() => {}), 15000);
 };
+
+/* ---------- Outlets: per outlet orders received, orders still to deliver, riders, deliveries and shop stock ---------- */
+VIEWS.outlets = async function () {
+  const rows = await api("/api/outlets?day=" + S.day);
+  const tot = k => rows.reduce((a, r) => a + r[k], 0);
+  const stock = r => r.stock.length ? r.stock.map(x => "<b>" + x.after + "</b> " + esc(x.name) + '<div class="muted">counted ' + x.counted + " + " + x.delivered + " delivered" + (x.returned ? " − " + x.returned + " back" : "") + " · " + dateTime(x.t) + " · " + esc(x.staff || "") + "</div>").join("") : '<span class="muted">not counted yet</span>';
+  const rider = r => r.assigned.length ? r.assigned.map(a => esc(a.staff) + ' <span class="chip ' + ({ done: "ok", skipped: "bad" }[a.status] || "") + '">' + ({ done: "delivered", skipped: "not delivered", pending: "to do" }[a.status]) + "</span>").join("<br>") : '<span class="muted">—</span>';
+  $("main").innerHTML = '<section class="card"><div class="form" style="grid-template-columns:auto 1fr"><label>Day<input type="date" id="oday" value="' + S.day + '"></label>' +
+    '<p class="muted">Shop stock = what the rider counted in the shop before delivering + delivered − taken back. Sales after that are not known, so each figure shows when and by whom it was counted.</p></div></section>' +
+    '<div class="kpis"><div class="kpi"><span class="muted">Orders received</span><b>' + tot("orders_received") + '</b></div><div class="kpi"><span class="muted">Pieces ordered</span><b>' + tot("pieces_ordered") +
+    '</b></div><div class="kpi"><span class="muted">Delivered this day</span><b>' + tot("delivered_today") + '</b></div><div class="kpi"><span class="muted">Still to deliver (all open orders)</span><b>' + tot("remaining_to_deliver") + "</b></div></div>" +
+    '<section class="card"><h2>Outlets</h2><div class="tablewrap"><table class="wrap"><tr><th>Outlet</th><th class="r">Orders received</th><th>Open orders</th><th class="r">Still to deliver</th><th>Rider on the list</th><th class="r">Delivered</th><th>Last delivery</th><th>Stock in the shop</th></tr>' +
+    rows.map(r => '<tr class="click" data-outlet="' + r.shop_id + '"><td><b>' + esc(r.shop) + '</b><div class="muted">' + esc(r.area) + " · " + esc(r.channel) + "</div></td>" +
+      '<td class="r">' + (r.orders_received ? r.orders_received + ' <span class="muted">(' + r.pieces_ordered + " pcs)</span>" : '<span class="muted">0</span>') + "</td>" +
+      "<td>" + (r.open_orders.length ? r.open_orders.map(o => (o.kind === "po" ? "PO " : "Order ") + esc(o.ref) + ': <span class="muted">' + o.delivered + "/" + o.ordered + "</span>").join("<br>") : '<span class="muted">none</span>') + "</td>" +
+      '<td class="r">' + (r.remaining_to_deliver ? "<b>" + r.remaining_to_deliver + "</b>" : '<span class="muted">0</span>') + "</td><td>" + rider(r) + "</td>" +
+      '<td class="r">' + (r.delivered_today ? r.delivered_today + '<div class="muted">' + r.delivered_by.map(esc).join(", ") + "</div>" : '<span class="muted">0</span>') + "</td>" +
+      "<td>" + (r.last_delivery ? dateTime(r.last_delivery.t) + '<div class="muted">' + esc(r.last_delivery.staff || "—") + " · " + r.last_delivery.pieces + " pcs</div>" : '<span class="muted">never</span>') + "</td><td style=\"min-width:190px\">" + stock(r) + "</td></tr>" +
+      (S.outlet === r.shop_id ? '<tr><td colspan="8" id="outletHist"><span class="muted">Loading…</span></td></tr>' : "")).join("") +
+    "</table></div></section>";
+  if (S.outlet) showOutletHistory(S.outlet);
+};
+async function showOutletHistory(id) {
+  const h = await api("/api/outlets/" + id + "/history"), el = $("outletHist");
+  if (!el) return;
+  el.innerHTML = h.deliveries.length ? '<b>Deliveries to this outlet</b><div class="tablewrap"><table><tr><th>When</th><th>Rider</th><th>Product</th><th class="r">Found in shop</th><th class="r">Delivered</th><th class="r">Taken back</th><th class="r">Stock after</th><th>For</th></tr>' +
+    h.deliveries.flatMap(d => d.items.map(i => "<tr><td>" + dateTime(d.t) + "</td><td>" + esc(d.staff || "—") + "</td><td>" + esc(i.name) + '</td><td class="r">' + (i.stock_found ?? "—") + '</td><td class="r">' + i.delivered +
+      '</td><td class="r">' + (i.returned ? i.returned + ' <span class="muted">' + esc(REASONS[i.return_reason] || i.return_reason) + "</span>" : 0) + '</td><td class="r">' + (i.stock_after ?? "—") + "</td><td>" +
+      (d.po_id ? "PO" : d.order_id ? "order #" + d.order_id : "—") + "</td></tr>")).join("") + "</table></div>" : '<span class="muted">No deliveries to this outlet yet.</span>';
+}
 
 /* ---------- Shops: agreements (changeable, with history) ---------- */
 const ZONES = [["front", "Front row"], ["left", "Left side"], ["middle", "Middle"], ["right", "Right side"], ["any", "Anywhere in the fridge"]];
@@ -372,6 +403,7 @@ VIEWS.settings = async function () {
 /* ---------- events ---------- */
 document.addEventListener("click", async e => {
   const t = e.target.closest("button, tr.click, a[data-audit]"); if (!t) return;
+  if (t.dataset.outlet) { S.outlet = S.outlet === +t.dataset.outlet ? null : +t.dataset.outlet; return VIEWS.outlets(); }
   if (t.tagName === "A") e.preventDefault();
   try {
     if (t.dataset.tab) { S.tab = t.dataset.tab; S.edit = S.history = null; return render(); }
@@ -456,6 +488,7 @@ document.addEventListener("submit", async e => {
 });
 document.addEventListener("change", async e => {
   if (e.target.id === "day") { S.day = e.target.value; VIEWS.today(); }
+  if (e.target.id === "oday") { S.day = e.target.value; VIEWS.outlets(); }
   if (e.target.dataset.order) {
     try { await post("/api/orders/" + e.target.dataset.order + "/status", { status: e.target.value }); toast("Order #" + e.target.dataset.order + ": " + e.target.value); }
     catch (err) { toast(err.message); }

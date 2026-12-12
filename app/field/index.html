@@ -37,6 +37,7 @@ input, select { font: inherit; color: inherit; background: transparent; border: 
 select option { background: var(--card); }
 #pin { font-size: 1.6rem; letter-spacing: .5em; text-align: center; }
 .row { display: flex; gap: 8px; align-items: center; } .row > * { flex: 1; }
+.row label { min-width: 40%; }  /* delivery fields: two per line on a phone */
 .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: .8rem; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 .log { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto; font-size: .88rem; }
@@ -87,7 +88,7 @@ const TX = {
     plan: "Today's deliveries", planNone: "No delivery list for today. Ask the office, or use the delivery form below.", planDone: "{d} of {n} shops done",
     piecesLeft: "{a} of {b} pieces delivered · {c} left", here: "You are here", stDone: "delivered", stSkipped: "not delivered", stPending: "to do",
     markDone: "Delivered", markSkip: "Could not deliver", why: "Why?", stopSaved: "Saved: {s}", stopQueued: "No connection: saved, it will be sent automatically.",
-    stopsN: "{n} stop update(s)", planHint: "Tap a shop to enter what you gave. The numbers start at the planned amount.",
+    stopsN: "{n} stop update(s)", found: "Found in shop", foundHint: "Count what is still in the shop before you deliver (you can leave it empty).", shopHas: "{s} now has {n} {p}", planHint: "Tap a shop to enter what you gave. The numbers start at the planned amount.",
     skips: { shop_closed: "Shop closed", refused: "Shop refused", no_stock_left: "Nothing left on the motorcycle", no_time: "No time today", other: "Other" } },
   bn: { title: "শেলফসেন্স ফিল্ড", login: "লগ ইন", pinHint: "নিউট্রিকোকোর দেওয়া ৬ সংখ্যার পিন দিন।", logout: "লগ আউট", lang: "English",
     tracking: "রুট ট্র্যাকিং", on: "চালু", off: "বন্ধ", trackHint: "চলার সময় অ্যাপটি খোলা রাখুন: দোকানে পৌঁছালে ও বের হলে চেক-ইন ও চেক-আউট নিজে থেকেই হবে।",
@@ -112,7 +113,7 @@ const TX = {
     plan: "আজকের ডেলিভারি", planNone: "আজকের কোনো ডেলিভারি তালিকা নেই। অফিসে জিজ্ঞেস করুন, অথবা নিচের ডেলিভারি ফর্ম ব্যবহার করুন।", planDone: "{n}টি দোকানের মধ্যে {d}টি শেষ",
     piecesLeft: "{b}টির মধ্যে {a}টি পিস দেওয়া · {c}টি বাকি", here: "আপনি এখানে আছেন", stDone: "দেওয়া হয়েছে", stSkipped: "দেওয়া হয়নি", stPending: "বাকি",
     markDone: "দেওয়া হয়েছে", markSkip: "দেওয়া যায়নি", why: "কেন?", stopSaved: "সংরক্ষণ হয়েছে: {s}", stopQueued: "ইন্টারনেট নেই: রাখা হয়েছে, সংযোগ ফিরলে নিজে থেকে পাঠানো হবে।",
-    stopsN: "{n}টি দোকানের আপডেট", planHint: "দোকানে চাপ দিয়ে কী দিলেন তা লিখুন। সংখ্যাগুলো পরিকল্পনা অনুযায়ী আগে থেকে লেখা থাকে।",
+    stopsN: "{n}টি দোকানের আপডেট", found: "দোকানে পাওয়া", foundHint: "ডেলিভারির আগে দোকানে কতগুলো আছে গুনে লিখুন (খালি রাখা যায়)।", shopHas: "{s}-এ এখন {n}টি {p} আছে", planHint: "দোকানে চাপ দিয়ে কী দিলেন তা লিখুন। সংখ্যাগুলো পরিকল্পনা অনুযায়ী আগে থেকে লেখা থাকে।",
     skips: { shop_closed: "দোকান বন্ধ", refused: "দোকান নেয়নি", no_stock_left: "মোটরসাইকেলে কিছু বাকি নেই", no_time: "আজ সময় নেই", other: "অন্যান্য" } }
 };
 const VERDICT = { en: { ok: "ok", review: "review", "re-audit": "re-audit" }, bn: { ok: "ঠিক আছে", review: "যাচাই দরকার", "re-audit": "আবার অডিট" } };
@@ -263,8 +264,9 @@ function planHtml() {
       const what = s.items.map(it => esc(it.name) + " × " + num(s.status === "done" ? it.delivered + "/" + it.qty : it.qty)).join(", ");
       let body = "";
       if (S.openStop === s.id && s.status === "pending") {
-        body = '<form class="stopForm" data-stop="' + s.id + '" style="display:flex;flex-direction:column;gap:8px">' + s.items.map(it =>
+        body = '<form class="stopForm" data-stop="' + s.id + '" style="display:flex;flex-direction:column;gap:8px"><p class="muted">' + t("foundHint") + "</p>" + s.items.map(it =>
           '<div class="row" style="flex-wrap:wrap"><b style="flex-basis:100%">' + esc(it.name) + "</b>" +
+          '<label class="muted">' + t("found") + '<input type="number" min="0" inputmode="numeric" name="s' + it.product_id + '"></label>' +
           '<label class="muted">' + t("delivered") + '<input type="number" min="0" inputmode="numeric" name="d' + it.product_id + '" value="' + it.qty + '"></label>' +
           '<label class="muted">' + t("returned") + '<input type="number" min="0" inputmode="numeric" name="r' + it.product_id + '"></label>' +
           '<label class="muted">' + t("reason") + '<select name="w' + it.product_id + '">' + reasons + "</select></label></div>").join("") +
@@ -276,6 +278,14 @@ function planHtml() {
         (here ? '<br><span class="ok">' + t("here") + "</span>" : "") + (s.status === "skipped" ? '<br><span class="muted">' + esc(TX[LANG].skips[s.skip_reason] || s.skip_reason) + "</span>" : "") +
         '</span><span style="flex:0" class="chip ' + cls + '">' + t({ done: "stDone", skipped: "stSkipped", pending: "stPending" }[s.status]) + "</span></div>" + body + "</div>";
     }).join("");
+}
+/* After a counted delivery: "Al-Madina Store now has 23 Coco Fresh cups" (counted + delivered - taken back). */
+function shopHasToast(shop, items) {
+  const parts = items.filter(i => i.stock_found !== null).map(i => {
+    const p = S.products.find(x => x.id === i.product_id) || {};
+    return t("shopHas", { s: shop, n: num(i.stock_found + i.delivered - i.returned), p: p.name || "" });
+  });
+  if (parts.length) setTimeout(() => toast(parts.join(" · ")), 2500);
 }
 async function loadPlan() {
   if (S.me?.role !== "staff") return;
@@ -309,7 +319,8 @@ function deliveryHtml() {
   const refs = S.pos.filter(p => p.shop_id === shop).map(p => '<option value="po:' + p.id + '">' + esc(t("po", { n: p.number })) + "</option>")
     .concat(S.orders.filter(o => o.shop_id === shop).map(o => '<option value="order:' + o.id + '">' + esc(t("order", { n: num(o.id), s: o.status })) + "</option>"));
   const reasons = Object.entries(TX[LANG].reasons).map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>").join("");
-  const rows = S.products.map(p => '<div class="row" style="flex-wrap:wrap"><b style="flex-basis:100%">' + esc(p.name) + "</b>" +
+  const rows = '<p class="muted">' + t("foundHint") + "</p>" + S.products.map(p => '<div class="row" style="flex-wrap:wrap"><b style="flex-basis:100%">' + esc(p.name) + "</b>" +
+    '<label class="muted">' + t("found") + '<input type="number" min="0" inputmode="numeric" name="s' + p.id + '"></label>' +
     '<label class="muted">' + t("delivered") + '<input type="number" min="0" inputmode="numeric" name="d' + p.id + '"></label>' +
     '<label class="muted">' + t("returned") + '<input type="number" min="0" inputmode="numeric" name="r' + p.id + '"></label>' +
     '<label class="muted">' + t("reason") + '<select name="w' + p.id + '">' + reasons + "</select></label></div>").join("");
@@ -327,12 +338,12 @@ async function loadBike() {
 }
 async function saveDelivery(form) {
   const f = new FormData(form), shop = +$("dshop").value, ref = f.get("ref") || "";
-  const items = S.products.map(p => ({ product_id: p.id, delivered: +f.get("d" + p.id) || 0, returned: +f.get("r" + p.id) || 0, return_reason: f.get("w" + p.id) }))
-    .filter(i => i.delivered || i.returned);
+  const items = S.products.map(p => ({ product_id: p.id, delivered: +f.get("d" + p.id) || 0, returned: +f.get("r" + p.id) || 0, return_reason: f.get("w" + p.id),
+    stock_found: f.get("s" + p.id) === "" ? null : +f.get("s" + p.id) })).filter(i => i.delivered || i.returned || i.stock_found !== null);
   if (!items.length) return;
   const data = { shop_id: shop, items, t: new Date().toISOString(),
     po_id: ref.startsWith("po:") ? +ref.slice(3) : null, order_id: ref.startsWith("order:") ? +ref.slice(6) : null };
-  try { await api("/api/deliveries", { method: "POST", body: JSON.stringify(data) }); toast(t("deliverySaved")); }
+  try { await api("/api/deliveries", { method: "POST", body: JSON.stringify(data) }); toast(t("deliverySaved")); shopHasToast(shopName(shop), items); }
   catch (e) {
     if (e.status) return toast(e.message);
     await boxAdd({ kind: "delivery", data }); await countOutbox(); toast(t("deliveryQueued"));
@@ -505,7 +516,9 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     const id = +e.target.dataset.stop, f = new FormData(e.target), s = S.plan.stops.find(x => x.id === id);
     const items = s.items.map(it => ({ product_id: it.product_id, delivered: +f.get("d" + it.product_id) || 0, returned: +f.get("r" + it.product_id) || 0,
-      return_reason: f.get("w" + it.product_id) })).filter(i => i.delivered || i.returned);
+      return_reason: f.get("w" + it.product_id), stock_found: f.get("s" + it.product_id) === "" ? null : +f.get("s" + it.product_id) }))
+      .filter(i => i.delivered || i.returned || i.stock_found !== null);
+    shopHasToast(s.shop, items);
     if (!items.length) return;
     return stopAction(id, "done", { items, t: new Date().toISOString() });
   }
