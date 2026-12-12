@@ -1,4 +1,4 @@
-﻿"""Tests for src/server/business.py: production -> dispatch -> delivery, returns, Pandamart POs, reseller orders,
+"""Tests for src/server/business.py: production -> dispatch -> delivery, returns, Pandamart POs, reseller orders,
 stock and restock alerts.
 
 Run from the project root:  python -m pytest -v
@@ -106,7 +106,8 @@ def test_delivery_plan_done_skipped_and_remaining(b):
     s2 = b.add_stop(day, b.rahim, b.panda, [{"product_id": b.cup, "qty": 60}], po_id=po)
     s3 = b.add_stop(day, b.rahim, b.reseller, [{"product_id": b.box, "qty": 2}])
     p = b.plan(day)[0]
-    assert [s["id"] for s in p["stops"]] == [s1, s2, s3] and (p["pending"], p["pieces_planned"], p["pieces_left"]) == (3, 86, 86)
+    assert [s["id"] for s in p["stops"]] == [s1, s2, s3] and p["pending"] == 3
+    assert p["planned"] == p["left"] == {"cup": 84, "box": 2}          # cups and boxes are never added together
     # delivered as planned (no quantities sent), then the offline retry does not record it twice
     did = b.complete_stop(s1, staff_id=b.rahim)
     assert b.complete_stop(s1, staff_id=b.rahim) == did and len(b.deliveries(shop_id=b.shop)) == 1
@@ -115,7 +116,7 @@ def test_delivery_plan_done_skipped_and_remaining(b):
     assert b.compare_po(po)[0]["difference"] == -6
     b.skip_stop(s3, "shop_closed", staff_id=b.rahim)
     p = b.plan(day)[0]
-    assert (p["done"], p["skipped"], p["pending"], p["pieces_delivered"], p["pieces_left"]) == (2, 1, 0, 78, 0)
+    assert (p["done"], p["skipped"], p["pending"], p["delivered"], p["left"]) == (2, 1, 0, {"cup": 78}, {})
     assert p["stops"][1]["items"][0]["delivered"] == 54 and p["stops"][1]["po_number"] == "PM-77"
     assert [e["kind"] for e in b.db.events_since()] == ["delivered", "delivered", "not_delivered"]
     b.reopen_stop(s3)
@@ -180,9 +181,15 @@ def test_outlets_summary(b):
     b.complete_stop(s1, [{"product_id": b.cup, "delivered": 30, "stock_found": 4}])
     rows = {r["shop"]: r for r in b.outlets(day)}
     p = rows["Pandamart Mirpur"]
-    assert (p["orders_received"], p["pieces_ordered"], p["remaining_to_deliver"], p["delivered_today"]) == (1, 50, 20, 30)
-    assert p["delivered_by"] == ["Rahim"] and p["assigned"] == [{"staff": "Rahim", "status": "done", "pieces": 30}]
-    assert p["stock"][0]["after"] == 34 and p["last_delivery"]["pieces"] == 30
+    assert (p["orders_received"], p["ordered"], p["remaining_to_deliver"], p["delivered_today"]) == (1, {"cup": 50}, {"cup": 20}, {"cup": 30})
+    assert p["delivered_by"] == ["Rahim"] and p["assigned"] == [{"staff": "Rahim", "status": "done", "qty": {"cup": 30}}]
+    assert p["stock"][0]["after"] == 34 and p["last_delivery"]["qty"] == {"cup": 30}
     r = rows["Mirpur Wholesale"]
-    assert (r["orders_received"], r["remaining_to_deliver"], r["assigned"][0]["staff"], r["delivered_today"]) == (1, 4, "Karim", 0)
+    assert (r["orders_received"], r["remaining_to_deliver"], r["assigned"][0]["staff"], r["delivered_today"]) == (1, {"box": 4}, "Karim", {})
     assert rows["Al-Madina Store"]["orders_received"] == 0 and rows["Al-Madina Store"]["stock"] == []
+
+
+def test_units_are_kept_apart(b):
+    from src.server.business import add_units
+    assert b.units([(b.cup, 24), (b.box, 2), (b.cup, 6), (b.box, 0)]) == {"cup": 30, "box": 2}
+    assert add_units([{"cup": 2}, {"cup": 3, "box": 1}, {}]) == {"cup": 5, "box": 1}

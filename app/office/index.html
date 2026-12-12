@@ -69,6 +69,9 @@ const S = { me: null, tab: "live", shops: [], staff: [], day: localDay(), lastEv
 function localDay(d = new Date()) { return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 const time = t => t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
 const dateTime = t => t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+/* {"cup": 30, "box": 2} -> "30 cups · 2 boxes": cups and boxes are separate, never one total */
+const qty = d => { const e = Object.entries(d || {}).filter(([, n]) => n); return e.length ? e.map(([u, n]) => n + " " + (n === 1 ? u : u === "box" ? "boxes" : u + "s")).join(" · ") : "0"; };
+const addU = ds => { const o = {}; ds.forEach(d => Object.entries(d || {}).forEach(([u, n]) => { o[u] = (o[u] || 0) + n; })); return o; };
 const verdictChip = v => '<span class="chip ' + ({ ok: "ok", review: "warn", "re-audit": "bad" }[v] || "") + '">' + esc(v || "…") + "</span>";
 
 async function api(path, opts = {}) {
@@ -163,7 +166,7 @@ async function showPlan() {
   box.innerHTML = plan.length ? plan.map(r => {
     const n = r.stops.length, d = r.done + r.skipped;
     return '<div><div class="form" style="grid-template-columns:auto 1fr;align-items:center"><b>' + esc(r.name) + '</b><span><span class="chip ' + (d === n ? "ok" : "warn") + '">' + d + " of " + n + " shops done</span> " +
-      '<span class="muted">' + r.pieces_delivered + " of " + r.pieces_planned + " pieces delivered · " + r.pieces_left + " left" + (r.skipped ? " · " + r.skipped + " not delivered" : "") + "</span></span></div>" +
+      '<span class="muted">' + "delivered " + qty(r.delivered) + " of " + qty(r.planned) + " · left: " + qty(r.left) + (r.skipped ? " · " + r.skipped + " not delivered" : "") + "</span></span></div>" +
       '<div class="tablewrap"><table><tr><th>#</th><th>Shop</th><th>Planned</th><th class="r">Delivered</th><th>Status</th><th>Time</th><th></th></tr>' +
       r.stops.map((st, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(st.shop) + (st.po_number ? ' <span class="muted">PO ' + esc(st.po_number) + "</span>" : st.order_id ? ' <span class="muted">order #' + st.order_id + "</span>" : "") +
         "</td><td>" + items(st) + '</td><td class="r">' + got(st) + "</td><td>" +
@@ -209,18 +212,18 @@ VIEWS.outlets = async function () {
   const rows = await api("/api/outlets?day=" + S.day);
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
   const stock = r => r.stock.length ? r.stock.map(x => "<b>" + x.after + "</b> " + esc(x.name) + '<div class="muted">counted ' + x.counted + " + " + x.delivered + " delivered" + (x.returned ? " − " + x.returned + " back" : "") + " · " + dateTime(x.t) + " · " + esc(x.staff || "") + "</div>").join("") : '<span class="muted">not counted yet</span>';
-  const rider = r => r.assigned.length ? r.assigned.map(a => esc(a.staff) + ' <span class="chip ' + ({ done: "ok", skipped: "bad" }[a.status] || "") + '">' + ({ done: "delivered", skipped: "not delivered", pending: "to do" }[a.status]) + "</span>").join("<br>") : '<span class="muted">—</span>';
+  const rider = r => r.assigned.length ? r.assigned.map(a => esc(a.staff) + ' <span class="muted">(' + qty(a.qty) + ')</span> <span class="chip ' + ({ done: "ok", skipped: "bad" }[a.status] || "") + '">' + ({ done: "delivered", skipped: "not delivered", pending: "to do" }[a.status]) + "</span>").join("<br>") : '<span class="muted">—</span>';
   $("main").innerHTML = '<section class="card"><div class="form" style="grid-template-columns:auto 1fr"><label>Day<input type="date" id="oday" value="' + S.day + '"></label>' +
     '<p class="muted">Shop stock = what the rider counted in the shop before delivering + delivered − taken back. Sales after that are not known, so each figure shows when and by whom it was counted.</p></div></section>' +
-    '<div class="kpis"><div class="kpi"><span class="muted">Orders received</span><b>' + tot("orders_received") + '</b></div><div class="kpi"><span class="muted">Pieces ordered</span><b>' + tot("pieces_ordered") +
-    '</b></div><div class="kpi"><span class="muted">Delivered this day</span><b>' + tot("delivered_today") + '</b></div><div class="kpi"><span class="muted">Still to deliver (all open orders)</span><b>' + tot("remaining_to_deliver") + "</b></div></div>" +
+    '<div class="kpis"><div class="kpi"><span class="muted">Orders received</span><b>' + tot("orders_received") + '</b></div><div class="kpi"><span class="muted">Ordered</span><b>' + qty(addU(rows.map(r => r.ordered))) +
+    '</b></div><div class="kpi"><span class="muted">Delivered this day</span><b>' + qty(addU(rows.map(r => r.delivered_today))) + '</b></div><div class="kpi"><span class="muted">Still to deliver (all open orders)</span><b>' + qty(addU(rows.map(r => r.remaining_to_deliver))) + "</b></div></div>" +
     '<section class="card"><h2>Outlets</h2><div class="tablewrap"><table class="wrap"><tr><th>Outlet</th><th class="r">Orders received</th><th>Open orders</th><th class="r">Still to deliver</th><th>Rider on the list</th><th class="r">Delivered</th><th>Last delivery</th><th>Stock in the shop</th></tr>' +
     rows.map(r => '<tr class="click" data-outlet="' + r.shop_id + '"><td><b>' + esc(r.shop) + '</b><div class="muted">' + esc(r.area) + " · " + esc(r.channel) + "</div></td>" +
-      '<td class="r">' + (r.orders_received ? r.orders_received + ' <span class="muted">(' + r.pieces_ordered + " pcs)</span>" : '<span class="muted">0</span>') + "</td>" +
-      "<td>" + (r.open_orders.length ? r.open_orders.map(o => (o.kind === "po" ? "PO " : "Order ") + esc(o.ref) + ': <span class="muted">' + o.delivered + "/" + o.ordered + "</span>").join("<br>") : '<span class="muted">none</span>') + "</td>" +
-      '<td class="r">' + (r.remaining_to_deliver ? "<b>" + r.remaining_to_deliver + "</b>" : '<span class="muted">0</span>') + "</td><td>" + rider(r) + "</td>" +
-      '<td class="r">' + (r.delivered_today ? r.delivered_today + '<div class="muted">' + r.delivered_by.map(esc).join(", ") + "</div>" : '<span class="muted">0</span>') + "</td>" +
-      "<td>" + (r.last_delivery ? dateTime(r.last_delivery.t) + '<div class="muted">' + esc(r.last_delivery.staff || "—") + " · " + r.last_delivery.pieces + " pcs</div>" : '<span class="muted">never</span>') + "</td><td style=\"min-width:190px\">" + stock(r) + "</td></tr>" +
+      '<td class="r">' + (r.orders_received ? r.orders_received + '<div class="muted">' + qty(r.ordered) + "</div>" : '<span class="muted">0</span>') + "</td>" +
+      "<td>" + (r.open_orders.length ? r.open_orders.map(o => (o.kind === "po" ? "PO " : "Order ") + esc(o.ref) + ': <span class="muted">' + qty(o.delivered) + " of " + qty(o.ordered) + " delivered</span>").join("<br>") : '<span class="muted">none</span>') + "</td>" +
+      '<td class="r">' + (Object.keys(r.remaining_to_deliver).length ? "<b>" + qty(r.remaining_to_deliver) + "</b>" : '<span class="muted">0</span>') + "</td><td>" + rider(r) + "</td>" +
+      '<td class="r">' + (Object.keys(r.delivered_today).length ? qty(r.delivered_today) + '<div class="muted">' + r.delivered_by.map(esc).join(", ") + "</div>" : '<span class="muted">0</span>') + "</td>" +
+      "<td>" + (r.last_delivery ? dateTime(r.last_delivery.t) + '<div class="muted">' + esc(r.last_delivery.staff || "—") + " · " + qty(r.last_delivery.qty) + "</div>" : '<span class="muted">never</span>') + "</td><td style=\"min-width:190px\">" + stock(r) + "</td></tr>" +
       (S.outlet === r.shop_id ? '<tr><td colspan="8" id="outletHist"><span class="muted">Loading…</span></td></tr>' : "")).join("") +
     "</table></div></section>";
   if (S.outlet) showOutletHistory(S.outlet);

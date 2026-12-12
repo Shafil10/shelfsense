@@ -1,4 +1,4 @@
-﻿"""Tests for src/server/app.py with a fake audit (no detector, no Ollama needed).
+"""Tests for src/server/app.py with a fake audit (no detector, no Ollama needed).
 
 Run from the project root:  python -m pytest -v
 """
@@ -375,7 +375,7 @@ def test_delivery_plan_roles(server):
     assert post(f"{base}/api/stops/{st['id']}/done", {}, op=rider2)[0] == 400                # not their stop
     assert post(f"{base}/api/stops/{st['id']}/done", {"items": [{"product_id": cup, "delivered": 20}]}, op=rider)[0] == 200
     plan = call(f"{base}/api/plan")[1]
-    assert [(p["name"], p["done"], p["pieces_delivered"]) for p in plan] == [("Rahim Uddin", 1, 20)]
+    assert [(p["name"], p["done"], p["delivered"]) for p in plan] == [("Rahim Uddin", 1, {"cup": 20})]
     assert call(f"{base}/api/events?after=0")[1][-1]["kind"] == "delivered"
 
 

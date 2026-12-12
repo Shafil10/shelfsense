@@ -63,6 +63,16 @@ def now():
     return iso(datetime.now(timezone.utc))
 
 
+def add_units(dicts):
+    """{"cup": 2} + {"cup": 3, "box": 1} -> {"cup": 5, "box": 1}"""
+    out = {}
+    for d in dicts:
+        for k, v in d.items():
+            if v:
+                out[k] = out.get(k, 0) + v
+    return out
+
+
 class Business:
     def __init__(self, db, cfg):
         """db: src.server.db.DB (same connection); cfg: the 'business' section of configs/config.yaml."""
@@ -87,6 +97,16 @@ class Business:
             out.append((pid, qty))
         if not out:
             raise ValueError("add at least one product with a quantity")
+        return out
+
+    def units(self, pairs):
+        """Totals per unit, never mixed: [(product_id, qty), ...] -> {"cup": 120, "box": 3} (zeros left out).
+        Cups and boxes are different things for NutriCoco (user, 2026-12-13), so no total adds them together."""
+        unit = {p["id"]: p["unit"] or "piece" for p in self.products(all_=True)}
+        out = {}
+        for pid, qty in pairs:
+            if qty:
+                out[unit.get(pid, "piece")] = out.get(unit.get(pid, "piece"), 0) + qty
         return out
 
     # ---------- products and production ----------
@@ -288,7 +308,8 @@ class Business:
         return rows[0]
 
     def plan(self, day, staff_id=None):
-        """Per rider: the stops in order with planned and delivered pieces, and the totals done / remaining."""
+        """Per rider: the stops in order with planned and delivered quantities, and the totals per unit (planned,
+        delivered, left)."""
         riders = []
         for s in self.db.staff():
             if staff_id is not None and s["id"] != staff_id:
@@ -299,16 +320,16 @@ class Business:
             if not stops and staff_id is None:
                 continue
             for st in stops:
-                st["items"] = self.q("""SELECT si.product_id, p.name, si.qty,
+                st["items"] = self.q("""SELECT si.product_id, p.name, p.unit, si.qty,
                       COALESCE((SELECT SUM(di.delivered) FROM delivery_items di WHERE di.delivery_id=? AND di.product_id=si.product_id), 0) AS delivered,
                       COALESCE((SELECT SUM(di.returned) FROM delivery_items di WHERE di.delivery_id=? AND di.product_id=si.product_id), 0) AS returned
                     FROM stop_items si JOIN products p ON p.id=si.product_id WHERE si.stop_id=?""",
                                      (st["delivery_id"], st["delivery_id"], st["id"]))
             n = {k: sum(st["status"] == k for st in stops) for k in ("pending", "done", "skipped")}
             riders.append({"staff_id": s["id"], "name": s["name"], "day": day, "stops": stops, **n,
-                           "pieces_planned": sum(i["qty"] for st in stops for i in st["items"]),
-                           "pieces_delivered": sum(i["delivered"] for st in stops for i in st["items"]),
-                           "pieces_left": sum(i["qty"] for st in stops if st["status"] == "pending" for i in st["items"])})
+                           "planned": self.units((i["product_id"], i["qty"]) for st in stops for i in st["items"]),
+                           "delivered": self.units((i["product_id"], i["delivered"]) for st in stops for i in st["items"]),
+                           "left": self.units((i["product_id"], i["qty"]) for st in stops if st["status"] == "pending" for i in st["items"])})
         return riders
 
     def complete_stop(self, stop_id, items=None, staff_id=None, note="", t=None):
@@ -411,31 +432,37 @@ class Business:
         for s in self.db.shops():
             sp = [p for p in pos if p["shop_id"] == s["id"]]
             so = [o for o in orders if o["shop_id"] == s["id"]]
-            received = [{"kind": "po", "ref": p["number"], "pieces": sum(i["ordered"] for i in p["items"])} for p in sp if p["po_date"] == day] + \
-                       [{"kind": "order", "ref": f"#{o['id']}", "pieces": sum(i["qty"] for i in o["items"])} for o in so if start <= o["t"] < end]
+            u = self.units
+            received = [{"kind": "po", "ref": p["number"], "qty": u((i["product_id"], i["ordered"]) for i in p["items"])}
+                        for p in sp if p["po_date"] == day] + \
+                       [{"kind": "order", "ref": f"#{o['id']}", "qty": u((i["product_id"], i["qty"]) for i in o["items"])}
+                        for o in so if start <= o["t"] < end]
             open_ = []
             for p in sp:
                 if p["status"] == "open" and p["result"] != "complete":
-                    o_, d_ = sum(i["ordered"] for i in p["items"]), sum(i["delivered"] for i in p["items"])
-                    open_.append({"kind": "po", "ref": p["number"], "ordered": o_, "delivered": d_, "remaining": max(0, o_ - d_)})
+                    open_.append({"kind": "po", "ref": p["number"],
+                                  "ordered": u((i["product_id"], i["ordered"]) for i in p["items"]),
+                                  "delivered": u((i["product_id"], i["delivered"]) for i in p["items"]),
+                                  "remaining": u((i["product_id"], max(0, i["ordered"] - i["delivered"])) for i in p["items"])})
             for o in so:
                 if o["status"] in ("new", "confirmed", "dispatched"):
-                    q = sum(i["qty"] for i in o["items"])
-                    open_.append({"kind": "order", "ref": f"#{o['id']}", "status": o["status"], "ordered": q, "delivered": 0, "remaining": q})
-            stops = self.q("""SELECT st.status, st.staff_id, sf.name AS staff, COALESCE(SUM(si.qty), 0) AS pieces FROM stops st
-                JOIN staff sf ON sf.id=st.staff_id LEFT JOIN stop_items si ON si.stop_id=st.id
-                WHERE st.day=? AND st.shop_id=? GROUP BY st.id""", (day, s["id"]))
+                    q = u((i["product_id"], i["qty"]) for i in o["items"])
+                    open_.append({"kind": "order", "ref": f"#{o['id']}", "status": o["status"], "ordered": q, "delivered": {}, "remaining": q})
+            stops = self.q("SELECT st.id, st.status, sf.name AS staff FROM stops st JOIN staff sf ON sf.id=st.staff_id "
+                           "WHERE st.day=? AND st.shop_id=? ORDER BY st.seq", (day, s["id"]))
+            for x in stops:
+                x["qty"] = u((r["product_id"], r["qty"]) for r in self.q("SELECT product_id, qty FROM stop_items WHERE stop_id=?", (x["id"],)))
             dels = self.deliveries(day, s["id"])
             last = self.deliveries(shop_id=s["id"])[:1]
             rows.append({
                 "shop_id": s["id"], "shop": s["name"], "area": s["area"], "channel": s["channel"],
-                "orders_received": len(received), "pieces_ordered": sum(r["pieces"] for r in received), "received": received,
-                "open_orders": open_, "remaining_to_deliver": sum(o["remaining"] for o in open_),
-                "assigned": [{"staff": x["staff"], "status": x["status"], "pieces": x["pieces"]} for x in stops],
-                "delivered_today": sum(i["delivered"] for d in dels for i in d["items"]),
+                "orders_received": len(received), "ordered": add_units(r["qty"] for r in received), "received": received,
+                "open_orders": open_, "remaining_to_deliver": add_units(o["remaining"] for o in open_),
+                "assigned": [{"staff": x["staff"], "status": x["status"], "qty": x["qty"]} for x in stops],
+                "delivered_today": u((i["product_id"], i["delivered"]) for d in dels for i in d["items"]),
                 "delivered_by": sorted({d["staff"] for d in dels if d["staff"]}),
                 "last_delivery": {"t": last[0]["t"], "staff": last[0]["staff"],
-                                  "pieces": sum(i["delivered"] for i in last[0]["items"])} if last else None,
+                                  "qty": u((i["product_id"], i["delivered"]) for i in last[0]["items"])} if last else None,
                 "stock": self.shop_stock(s["id"]),
             })
         return rows

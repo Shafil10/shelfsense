@@ -86,7 +86,7 @@ const TX = {
     loadedLeft: "{l} loaded · {d} delivered · {r} left",
     reasons: { expired: "Expired", damaged: "Damaged / leaking", not_chilled: "Not kept cold", unsold: "Not sold", wrong_product: "Wrong product", other: "Other" },
     plan: "Today's deliveries", planNone: "No delivery list for today. Ask the office, or use the delivery form below.", planDone: "{d} of {n} shops done",
-    piecesLeft: "{a} of {b} pieces delivered · {c} left", here: "You are here", stDone: "delivered", stSkipped: "not delivered", stPending: "to do",
+    piecesLeft: "Delivered {a} of {b} · left: {c}", units: { cup: ["cup", "cups"], box: ["box", "boxes"] }, here: "You are here", stDone: "delivered", stSkipped: "not delivered", stPending: "to do",
     markDone: "Delivered", markSkip: "Could not deliver", why: "Why?", stopSaved: "Saved: {s}", stopQueued: "No connection: saved, it will be sent automatically.",
     stopsN: "{n} stop update(s)", found: "Found in shop", foundHint: "Count what is still in the shop before you deliver (you can leave it empty).", shopHas: "{s} now has {n} {p}", planHint: "Tap a shop to enter what you gave. The numbers start at the planned amount.",
     skips: { shop_closed: "Shop closed", refused: "Shop refused", no_stock_left: "Nothing left on the motorcycle", no_time: "No time today", other: "Other" } },
@@ -111,7 +111,7 @@ const TX = {
     loadedLeft: "{l} তোলা · {d} দেওয়া · {r} বাকি",
     reasons: { expired: "মেয়াদ শেষ", damaged: "ভাঙা / লিক", not_chilled: "ঠান্ডা রাখা হয়নি", unsold: "বিক্রি হয়নি", wrong_product: "ভুল পণ্য", other: "অন্যান্য" },
     plan: "আজকের ডেলিভারি", planNone: "আজকের কোনো ডেলিভারি তালিকা নেই। অফিসে জিজ্ঞেস করুন, অথবা নিচের ডেলিভারি ফর্ম ব্যবহার করুন।", planDone: "{n}টি দোকানের মধ্যে {d}টি শেষ",
-    piecesLeft: "{b}টির মধ্যে {a}টি পিস দেওয়া · {c}টি বাকি", here: "আপনি এখানে আছেন", stDone: "দেওয়া হয়েছে", stSkipped: "দেওয়া হয়নি", stPending: "বাকি",
+    piecesLeft: "{b}-এর মধ্যে {a} দেওয়া হয়েছে · বাকি: {c}", units: { cup: ["কাপ", "কাপ"], box: ["বক্স", "বক্স"] }, here: "আপনি এখানে আছেন", stDone: "দেওয়া হয়েছে", stSkipped: "দেওয়া হয়নি", stPending: "বাকি",
     markDone: "দেওয়া হয়েছে", markSkip: "দেওয়া যায়নি", why: "কেন?", stopSaved: "সংরক্ষণ হয়েছে: {s}", stopQueued: "ইন্টারনেট নেই: রাখা হয়েছে, সংযোগ ফিরলে নিজে থেকে পাঠানো হবে।",
     stopsN: "{n}টি দোকানের আপডেট", found: "দোকানে পাওয়া", foundHint: "ডেলিভারির আগে দোকানে কতগুলো আছে গুনে লিখুন (খালি রাখা যায়)।", shopHas: "{s}-এ এখন {n}টি {p} আছে", planHint: "দোকানে চাপ দিয়ে কী দিলেন তা লিখুন। সংখ্যাগুলো পরিকল্পনা অনুযায়ী আগে থেকে লেখা থাকে।",
     skips: { shop_closed: "দোকান বন্ধ", refused: "দোকান নেয়নি", no_stock_left: "মোটরসাইকেলে কিছু বাকি নেই", no_time: "আজ সময় নেই", other: "অন্যান্য" } }
@@ -120,6 +120,15 @@ const VERDICT = { en: { ok: "ok", review: "review", "re-audit": "re-audit" }, bn
 let LANG = localStorage.getItem("ss_lang") === "bn" ? "bn" : "en";
 const BN = "০১২৩৪৫৬৭৮৯";
 const num = x => LANG === "bn" ? String(x).replace(/[0-9]/g, c => BN[c]) : String(x);
+/* {"cup": 30, "box": 2} -> "30 cups · 2 boxes" (Bangla "৩০টি কাপ · ২টি বক্স"); cups and boxes are never added. */
+function qtyText(d) {
+  const e = Object.entries(d || {}).filter(([, n]) => n);
+  if (!e.length) return num(0);
+  return e.map(([u, n]) => {
+    const w = (TX[LANG].units || {})[u] || TX.en.units[u] || [u, u + "s"];
+    return LANG === "bn" ? num(n) + "টি " + w[1] : n + " " + w[n === 1 ? 0 : 1];
+  }).join(" · ");
+}
 function t(k, v) { let s = TX[LANG][k] ?? TX.en[k] ?? k; for (const key in v || {}) s = s.split("{" + key + "}").join(v[key]); return s; }
 
 const $ = id => document.getElementById(id);
@@ -256,8 +265,8 @@ function planHtml() {
   const reasons = Object.entries(TX[LANG].reasons).map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>").join("");
   const skips = Object.entries(TX[LANG].skips).map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>").join("");
   return '<div class="row"><h2>' + t("plan") + '</h2><span style="flex:0" class="chip ' + (d === n ? "ok" : "warn") + '">' + t("planDone", { d: num(d), n: num(n) }) + "</span></div>" +
-    '<div class="bar"><i style="width:' + Math.round(100 * p.pieces_delivered / Math.max(1, p.pieces_planned)) + '%"></i></div>' +
-    '<p class="muted">' + t("piecesLeft", { a: num(p.pieces_delivered), b: num(p.pieces_planned), c: num(p.pieces_left) }) + "</p>" +
+    '<div class="bar"><i style="width:' + Math.round(100 * d / Math.max(1, n)) + '%"></i></div>' +
+    '<p class="muted">' + t("piecesLeft", { a: qtyText(p.delivered), b: qtyText(p.planned), c: qtyText(p.left) }) + "</p>" +
     (stops.some(s => s.status === "pending") ? '<p class="muted">' + t("planHint") + "</p>" : "") +
     stops.map((s, i) => {
       const cls = { done: "ok", skipped: "bad", pending: "" }[s.status], here = s.status === "pending" && s.shop_id === S.visitShop;
@@ -302,8 +311,9 @@ async function stopAction(id, action, data) {
   } else { s.status = "skipped"; s.skip_reason = data.reason; }
   const p = S.plan;
   p.done = p.stops.filter(x => x.status === "done").length; p.skipped = p.stops.filter(x => x.status === "skipped").length;
-  p.pieces_delivered = p.stops.reduce((a, x) => a + x.items.reduce((b, it) => b + (it.delivered || 0), 0), 0);
-  p.pieces_left = p.stops.filter(x => x.status === "pending").reduce((a, x) => a + x.items.reduce((b, it) => b + it.qty, 0), 0);
+  const sumU = (stops, f) => { const o = {}; stops.forEach(x => x.items.forEach(it => { const v = f(it); if (v) o[it.unit || "piece"] = (o[it.unit || "piece"] || 0) + v; })); return o; };
+  p.delivered = sumU(p.stops, it => it.delivered || 0);
+  p.left = sumU(p.stops.filter(x => x.status === "pending"), it => it.qty);
   S.openStop = null; refresh("plan", planHtml());
   localStorage.setItem("ss_plan", JSON.stringify({ day: today(), plan: S.plan }));
   try { await api("/api/stops/" + id + "/" + action, { method: "POST", body: JSON.stringify(data) }); toast(t("stopSaved", { s: s.shop })); loadPlan(); loadBike(); }
