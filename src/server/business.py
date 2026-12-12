@@ -325,6 +325,7 @@ class Business:
                       COALESCE((SELECT SUM(di.returned) FROM delivery_items di WHERE di.delivery_id=? AND di.product_id=si.product_id), 0) AS returned
                     FROM stop_items si JOIN products p ON p.id=si.product_id WHERE si.stop_id=?""",
                                      (st["delivery_id"], st["delivery_id"], st["id"]))
+                st["shop_stock"] = {x["product_id"]: x for x in self.shop_stock(st["shop_id"])}  # last count, for the rider
             n = {k: sum(st["status"] == k for st in stops) for k in ("pending", "done", "skipped")}
             riders.append({"staff_id": s["id"], "name": s["name"], "day": day, "stops": stops, **n,
                            "planned": self.units((i["product_id"], i["qty"]) for st in stops for i in st["items"]),
@@ -407,19 +408,33 @@ class Business:
 
     # ---------- per outlet (requirements from NutriCoco's delivery worker, 2026-12-13) ----------
     def shop_stock(self, shop_id):
-        """Stock in the shop per product after the last delivery where the rider counted it: counted + delivered -
-        taken back. Sales since then are unknown, so it is shown with its time and rider."""
+        """Stock left in the shop ("remaining stock" = stock in the retailer's shop, NutriCoco 2026-12-13), per product.
+        The rider counts what is in the shop before delivering, so after that delivery the shop has
+        counted + delivered - taken back. Sales after it are unknown until the next count; deliveries after the last
+        count that were not counted are shown separately (`since`). From two counts in a row the shop's sales in
+        between follow: stock after the earlier visit + uncounted deliveries since - what the next count found."""
         out = []
         for p in self.products():
-            r = self.q("""SELECT d.t, st.name AS staff, di.stock_found, di.delivered, di.returned FROM delivery_items di
+            rows = self.q("""SELECT d.id, d.t, st.name AS staff, di.stock_found, di.delivered, di.returned FROM delivery_items di
                 JOIN deliveries d ON d.id=di.delivery_id LEFT JOIN staff st ON st.id=d.staff_id
-                WHERE d.shop_id=? AND di.product_id=? AND di.stock_found IS NOT NULL ORDER BY d.t DESC, d.id DESC LIMIT 1""",
-                       (shop_id, p["id"]))
-            if r:
-                r = r[0]
-                out.append({"product_id": p["id"], "name": p["name"], "counted": r["stock_found"], "delivered": r["delivered"],
-                            "returned": r["returned"], "after": r["stock_found"] + r["delivered"] - r["returned"],
-                            "t": r["t"], "staff": r["staff"]})
+                WHERE d.shop_id=? AND di.product_id=? ORDER BY d.t, d.id""", (shop_id, p["id"]))
+            counted = [i for i, r in enumerate(rows) if r["stock_found"] is not None]
+            if not counted:
+                continue
+            k = counted[-1]
+            r = rows[k]
+            after = r["stock_found"] + r["delivered"] - r["returned"]
+            since = sum(x["delivered"] - x["returned"] for x in rows[k + 1:])
+            item = {"product_id": p["id"], "name": p["name"], "unit": p["unit"], "counted": r["stock_found"],
+                    "delivered": r["delivered"], "returned": r["returned"], "after": after, "t": r["t"], "staff": r["staff"],
+                    "since": since, "ran_out": r["stock_found"] == 0, "sold": None, "sold_from": None}
+            if len(counted) > 1:
+                j = counted[-2]
+                q = rows[j]
+                between = sum(x["delivered"] - x["returned"] for x in rows[j + 1:k])
+                item["sold"] = q["stock_found"] + q["delivered"] - q["returned"] + between - r["stock_found"]
+                item["sold_from"] = q["t"]  # sold between this earlier count and the last one (negative = a miscount)
+            out.append(item)
         return out
 
     def outlets(self, day=None):

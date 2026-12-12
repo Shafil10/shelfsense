@@ -211,13 +211,17 @@ VIEWS.today = async function () {
 VIEWS.outlets = async function () {
   const rows = await api("/api/outlets?day=" + S.day);
   const tot = k => rows.reduce((a, r) => a + r[k], 0);
-  const stock = r => r.stock.length ? r.stock.map(x => "<b>" + x.after + "</b> " + esc(x.name) + '<div class="muted">counted ' + x.counted + " + " + x.delivered + " delivered" + (x.returned ? " − " + x.returned + " back" : "") + " · " + dateTime(x.t) + " · " + esc(x.staff || "") + "</div>").join("") : '<span class="muted">not counted yet</span>';
+  const stock = r => r.stock.length ? r.stock.map(x => "<b>" + qty({ [x.unit]: x.after }) + "</b> <span class=\"muted\">" + esc(x.name) + "</span>" +
+    (x.ran_out ? ' <span class="chip bad">was empty</span>' : "") +
+    '<div class="muted">counted ' + x.counted + " + " + x.delivered + " delivered" + (x.returned ? " − " + x.returned + " back" : "") + " · " + dateTime(x.t) + " · " + esc(x.staff || "") + "</div>" +
+    (x.since ? '<div class="warn">+' + x.since + " delivered since, not counted</div>" : "") +
+    (x.sold !== null ? '<div class="muted">sold since ' + dateTime(x.sold_from) + ": <b>" + x.sold + "</b>" + (x.sold < 0 ? ' <span class="warn">(a count looks wrong)</span>' : "") + "</div>" : "")).join("") : '<span class="muted">not counted yet</span>';
   const rider = r => r.assigned.length ? r.assigned.map(a => esc(a.staff) + ' <span class="muted">(' + qty(a.qty) + ')</span> <span class="chip ' + ({ done: "ok", skipped: "bad" }[a.status] || "") + '">' + ({ done: "delivered", skipped: "not delivered", pending: "to do" }[a.status]) + "</span>").join("<br>") : '<span class="muted">—</span>';
   $("main").innerHTML = '<section class="card"><div class="form" style="grid-template-columns:auto 1fr"><label>Day<input type="date" id="oday" value="' + S.day + '"></label>' +
-    '<p class="muted">Shop stock = what the rider counted in the shop before delivering + delivered − taken back. Sales after that are not known, so each figure shows when and by whom it was counted.</p></div></section>' +
+    '<p class="muted">Remaining stock = what is left in the retailer’s shop: what the rider counted before delivering + delivered − taken back. Sales after that are only known at the next count, so each figure shows when and by whom it was counted, and what the shop sold between the last two counts.</p></div></section>' +
     '<div class="kpis"><div class="kpi"><span class="muted">Orders received</span><b>' + tot("orders_received") + '</b></div><div class="kpi"><span class="muted">Ordered</span><b>' + qty(addU(rows.map(r => r.ordered))) +
     '</b></div><div class="kpi"><span class="muted">Delivered this day</span><b>' + qty(addU(rows.map(r => r.delivered_today))) + '</b></div><div class="kpi"><span class="muted">Still to deliver (all open orders)</span><b>' + qty(addU(rows.map(r => r.remaining_to_deliver))) + "</b></div></div>" +
-    '<section class="card"><h2>Outlets</h2><div class="tablewrap"><table class="wrap"><tr><th>Outlet</th><th class="r">Orders received</th><th>Open orders</th><th class="r">Still to deliver</th><th>Rider on the list</th><th class="r">Delivered</th><th>Last delivery</th><th>Stock in the shop</th></tr>' +
+    '<section class="card"><h2>Outlets</h2><div class="tablewrap"><table class="wrap"><tr><th>Outlet</th><th class="r">Orders received</th><th>Open orders</th><th class="r">Still to deliver (orders)</th><th>Rider on the list</th><th class="r">Delivered</th><th>Last delivery</th><th>Stock in the shop</th></tr>' +
     rows.map(r => '<tr class="click" data-outlet="' + r.shop_id + '"><td><b>' + esc(r.shop) + '</b><div class="muted">' + esc(r.area) + " · " + esc(r.channel) + "</div></td>" +
       '<td class="r">' + (r.orders_received ? r.orders_received + '<div class="muted">' + qty(r.ordered) + "</div>" : '<span class="muted">0</span>') + "</td>" +
       "<td>" + (r.open_orders.length ? r.open_orders.map(o => (o.kind === "po" ? "PO " : "Order ") + esc(o.ref) + ': <span class="muted">' + qty(o.delivered) + " of " + qty(o.ordered) + " delivered</span>").join("<br>") : '<span class="muted">none</span>') + "</td>" +

@@ -193,3 +193,23 @@ def test_units_are_kept_apart(b):
     from src.server.business import add_units
     assert b.units([(b.cup, 24), (b.box, 2), (b.cup, 6), (b.box, 0)]) == {"cup": 30, "box": 2}
     assert add_units([{"cup": 2}, {"cup": 3, "box": 1}, {}]) == {"cup": 5, "box": 1}
+
+
+def test_shop_sales_between_counts_and_ran_out(b):
+    # visit 1: 5 found, 20 delivered -> 25 in the shop
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 20, "stock_found": 5}], staff_id=b.rahim)
+    # an extra drop-off without a count: +6 (shown as "since", the stock figure is not guessed)
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 6}], staff_id=b.rahim)
+    st = b.shop_stock(b.shop)[0]
+    assert (st["after"], st["since"], st["sold"]) == (25, 6, None)
+    # visit 2: shop is empty -> it sold 25 + 6 = 31 since visit 1, and ran out
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 24, "stock_found": 0}], staff_id=b.rahim)
+    st = b.shop_stock(b.shop)[0]
+    assert (st["counted"], st["after"], st["since"], st["sold"], st["ran_out"]) == (0, 24, 0, 31, True)
+    # visit 3: 10 left, 2 taken back expired -> sold 24 - 10 = 14; 8 + 12 delivered = 20 now
+    b.add_delivery(b.shop, [{"product_id": b.cup, "delivered": 12, "returned": 2, "return_reason": "expired", "stock_found": 10}], staff_id=b.rahim)
+    st = b.shop_stock(b.shop)[0]
+    assert (st["after"], st["sold"], st["ran_out"]) == (20, 14, False)
+    # the rider's list shows the last count for that shop
+    s1 = b.add_stop(b.db.today(), b.rahim, b.shop, [{"product_id": b.cup, "qty": 10}])
+    assert b.plan(b.db.today())[0]["stops"][0]["shop_stock"][b.cup]["after"] == 20 and s1
