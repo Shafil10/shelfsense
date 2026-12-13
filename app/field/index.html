@@ -478,9 +478,12 @@ async function queueVideo(blob, source, captured, ticket, shopId) {
    the start time on its own clock. Without a ticket the server refuses the upload, so a video from the gallery,
    an old one or one made on a computer cannot be sent. Needs internet at the start of the recording. */
 async function captureTicket(shop) {
-  const p = await new Promise(ok => {
-    setTimeout(() => ok(null), 10000);
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  /* A fix from route tracking up to 60 s old is good enough (indoors a fresh fix can take long, and some browsers
+     give no second fix while tracking is on); otherwise ask for one. The server still checks distance + accuracy. */
+  const recent = S.fix && Date.now() - S.fix.t < 60000 ? S.fix : null;
+  const p = recent ? { coords: { latitude: recent.lat, longitude: recent.lon, accuracy: recent.acc } } : await new Promise(ok => {
+    setTimeout(() => ok(null), 15000);
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
     else ok(null);
   });
   if (!p) throw new Error(t("needGps"));
