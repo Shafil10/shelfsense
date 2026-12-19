@@ -1,0 +1,161 @@
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{common}
+\doctitle{Impact (Economic, Social, Health, Safety, Political, Legal)}
+\shelfauthors
+\begin{document}
+\maketitle
+
+\section{Who is affected}
+\begin{itemize}
+  \item \textbf{Brand companies} that pay shops for fridges and placement (e.g.\ beverage companies, and our
+  partner NutriCoco, a small Dhaka food producer).
+  \item \textbf{Shopkeepers} who receive the payments and are audited.
+  \item \textbf{Field staff}: audit representatives and delivery riders who record the videos and carry the phone app.
+  \item \textbf{Office staff} who plan deliveries and review audits.
+  \item \textbf{Shoppers}, who buy chilled products from these fridges and may appear in shop videos.
+\end{itemize}
+
+\section{Economic impact}
+\subsection{Positive}
+\begin{itemize}
+  \item \textbf{Placement money is paid for placement that exists.} Companies pay shops every month for fridge
+  purity and front positions but cannot see whether they get it. A video audit with evidence lets them pay
+  for what the shop delivers and stop paying for what it does not.
+  \item \textbf{Fewer audits and re-audits.} When a report can be checked from its keyframes in the office, a
+  doubtful report does not need a second visit. The same rider who delivers the products records the video, so
+  no separate audit trip is needed.
+  \item \textbf{Delivery costs become visible.} The rider app records route time, kilometres and fuel cost per
+  rider and shop, and the delivery list shows what was delivered and what is still due. Our partner kept this on
+  paper before.
+  \item \textbf{Less waste and fewer lost sales.} Out-of-stock and shop-stock counts show where products ran out
+  and where too much was delivered (taken back unsold), so restocking can follow real sales.
+  \item \textbf{Affordable for small firms.} All models are small and open and run on a normal PC; no paid cloud AI
+  service is needed. Commercial retail audit tools are priced for multinationals.
+\end{itemize}
+\subsection{Negative or uncertain}
+\begin{itemize}
+  \item Shops that relied on unchecked payments lose income when they do not comply; this is the intended effect,
+  but it can strain relations between companies and shops.
+  \item Fewer audit visits can mean fewer audit jobs. In our design the audit is done by the delivery rider during
+  the normal visit, so the work changes rather than disappears; we cannot yet measure the net effect.
+  \item The system is not yet proven at scale; savings are expected, not measured. A pilot with real shop fridges is
+  planned (see the planning document).
+\end{itemize}
+
+\section{Social impact}
+\begin{itemize}
+  \item \textbf{Accountability and less bribery.} The main social problem we address is fabricated audit reports,
+  often after a bribe. Evidence that anyone can check (keyframe, timestamp, GPS distance, re-use check) removes most
+  of the room for this.
+  \item \textbf{Fairness to honest shopkeepers.} A false ``competitor in your fridge'' finding would accuse an honest
+  shop and could cost it money. ShelfSense is built for precision over recall: unclear cases are reported as
+  ``check by eye'' or ``unclear'', every finding has evidence, and the system never decides a payment; a person does.
+  \item \textbf{Local language and low-end phones.} The rider app works in Bangla and English, runs in the phone's
+  browser on Android and iOS, and keeps working offline; the detectors were tested at the low resolutions that
+  cheap phones and WhatsApp compression produce.
+  \item \textbf{Worker monitoring.} GPS tracking of riders is a real concern: it can feel like surveillance and be
+  misused to control workers. We limit it to working hours started by the rider, show the rider what is recorded,
+  and treat share links as temporary (see the ethics document).
+  \item \textbf{Shoppers in videos.} Shop videos can show customers. The app records shelves and fridges at close
+  range for a few seconds; faces are not processed and videos are not published.
+\end{itemize}
+
+\section{Health impact}
+\begin{itemize}
+  \item \textbf{Food safety of chilled products.} NutriCoco's pudding is made from milk and coconut water and must be
+  kept cold. Checking that the cups are inside the fridge (and not left outside on a shelf), and that stock is
+  rotated through regular deliveries and returns, supports the cold chain. The system does not measure fridge
+  temperature; that would need a sensor.
+  \item \textbf{Product returns are recorded with a reason} (expired, damaged, not chilled, unsold, wrong product), so problems with a batch or a
+  shop can be traced.
+  \item \textbf{Rider workload.} Riders spend long hours on motorcycles. The app asks for little input: check-in and
+  check-out happen automatically by GPS, and recording a shelf takes 10--20 seconds.
+\end{itemize}
+
+\section{Safety impact}
+\begin{itemize}
+  \item \textbf{Road safety.} The app must never require attention while riding. Tracking runs without input,
+  check-in notifications are short, and recording and delivery entry happen only inside the shop. We will advise
+  partners not to set targets that push riders to use the phone on the road.
+  \item \textbf{Personal safety of field staff.} A rider who records a shop that does not comply may face an angry
+  shopkeeper. Findings are shown in the office, not argued on the spot, and the payment decision is the company's,
+  not the rider's.
+  \item \textbf{Data security.} Videos, GPS routes and agreements are business-sensitive. PINs are stored only as
+  salted hashes, logins lock after repeated wrong PINs, sessions expire, each rider sees only their own data, and
+  all AI models run on the company's own computer, so no video is sent to an outside AI service.
+  \item \textbf{Reliability.} An AI error should never trigger an automatic penalty. Low-quality videos are marked
+  ``unclear'' instead of producing a count, and each model's error rates are measured and reported before use.
+\end{itemize}
+
+\section{Political impact}
+\begin{itemize}
+  \item \textbf{Power between companies and shops.} ShelfSense gives brand companies a stronger tool to check the
+  shops they pay. Used fairly it protects honest shops from being blamed for a dishonest representative's report;
+  used unfairly it could be used to cut payments on weak evidence. Our design keeps the decision with a person and
+  shows the evidence with every finding, so the shopkeeper can dispute it.
+  \item \textbf{Informal practices.} Bribing audit representatives is an informal arrangement that some people
+  profit from. Removing it may meet resistance from representatives or shops; the system has to be introduced openly,
+  with the shops' agreement written into their placement contracts.
+  \item \textbf{Local technology.} The system runs on local hardware with open models, so a Bangladeshi company
+  does not depend on a foreign cloud provider or its pricing and data rules.
+\end{itemize}
+
+\section{Legal considerations}
+\begin{itemize}
+  \item \textbf{Data protection.} Bangladesh is introducing personal data protection rules; GPS routes of riders
+  and videos recorded inside shops are personal or business data. We collect only what the audit needs, keep it on
+  the company's own server, and plan a retention period with the partner. Riders must be told what is recorded
+  (see the Ethics document).
+  \item \textbf{Consent to record in shops.} Videos are recorded only in shops that have a placement agreement with
+  the company; the agreement should state that the fridge or shelf will be filmed for audits.
+  \item \textbf{Employment.} Location tracking of workers must be limited to working time and agreed with them; the
+  app tracks only between ``Start'' and ``Stop'' pressed by the rider.
+  \item \textbf{Evidence in disputes.} An audit may be used to hold a payment. Each video carries a SHA-256
+  fingerprint, the server time and the GPS distance to the shop, so it can be shown later that the evidence was not
+  changed; the final decision stays with a person.
+  \item \textbf{Licences and confidentiality.} SKU-110K is for non-commercial research only, so the production
+  detector is trained only on our own footage; the detector library (Ultralytics, AGPL-3.0) needs compliance or a
+  commercial licence before paid use; the partner's data is covered by a signed non-disclosure agreement.
+\end{itemize}
+
+\section{Constraints in each development phase}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Phase & Constraint and how it shaped the project \\
+\midrule
+Data & No shop permission at first $\rightarrow$ public dataset and our own supermarket footage of shelves only (no people); partner data under NDA, kept local. \\
+Models & Low budget, 4~GB GPU, supervisor's rule that everything runs locally $\rightarrow$ nano models only, no paid cloud AI; risk of false accusation $\rightarrow$ precision over recall. \\
+System & Riders' cheap phones and poor network $\rightarrow$ web app, 720p recording, offline queue; fraud risk $\rightarrow$ live recording only at the shop. \\
+Pilot (CSE499B) & Consent of shops and riders, data retention, licence of the detector library before any paid deployment. \\
+\bottomrule
+\end{tabularx}
+\caption{Constraints by development phase.}
+\end{table}
+
+\section{Environmental note}
+Kilometre and fuel tracking per route lets the partner plan shorter routes. All models are nano-sized and run on
+existing hardware, so the system adds little energy use compared with cloud-based AI.
+
+\section{Summary}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Area & Main benefit & Main risk and our mitigation \\
+\midrule
+Economic & Placement money paid only for verified placement; fewer re-audits; delivery costs visible & Savings not yet measured; pilot planned \\
+Social & Less fabricated reporting and bribery; Bangla app for low-end phones & False accusation; rider surveillance $\rightarrow$ precision over recall, human decision, limited tracking \\
+Health & Supports cold chain of chilled dairy products; returns traced & No temperature sensing yet \\
+Safety & Secure local processing; no on-the-spot confrontation & Phone use while riding $\rightarrow$ no input needed on the road \\
+Political & Less room for informal bribery; no dependence on foreign cloud AI & Misuse against shops $\rightarrow$ evidence shown, person decides \\
+Legal & Tamper-evident evidence (SHA-256, server time, GPS) & Data protection, consent, licences $\rightarrow$ local data, agreements, own-footage model \\
+\bottomrule
+\end{tabularx}
+\caption{Impact summary.}
+\end{table}
+
+\end{document}

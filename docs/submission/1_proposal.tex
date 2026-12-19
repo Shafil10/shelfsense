@@ -1,0 +1,135 @@
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{common}
+\doctitle{Project Proposal}
+\shelfauthors
+\begin{document}
+\maketitle
+
+\section{Summary}
+Brand companies in Bangladesh pay shops to keep their products in a good place: in the company's own fridge, at the
+front of a shared fridge, or on the eye-level shelf. Today they learn whether the shop keeps its side of the deal
+from a field representative's word and a few photos, and those reports can be fabricated. ShelfSense replaces the
+representative's word with evidence. The representative records a short video of the shelf or fridge with a phone,
+and the system produces an audit report: what products are there, how many, where, whether there are empty spaces,
+and whether the shop follows its agreement. Every finding points to a keyframe and a box that a person can check.
+
+The project falls under the assigned topic \emph{video understanding with vision-language models (VLMs)}. Because
+small VLMs cannot count densely packed products and sometimes name brands that are not there, we split the work: a
+small object detector finds and counts products, and the VLM or text reader is used only on single product crops.
+
+\section{Problem and motivation}
+\subsection{The real problem}
+Companies such as Coca-Cola, Pepsi (Transcom) and Akij lend branded fridges to shops on condition that only their
+products go inside, and pay extra for prime positions. Smaller firms pay for placement too: our partner NutriCoco,
+which makes a chilled coconut pudding in a green cup, pays shops in Mirpur to keep its cups at the front of the shop
+fridge. The company cannot check this itself. It sends a representative, who may be bribed by the shopkeeper or may
+simply not visit and report anyway. The result is money paid for placement that does not exist, and audits and
+re-audits that cost more than they save.
+
+\subsection{Why video and why now}
+A phone video covers the whole shelf in a few seconds and is harder to fake than a photo: it can be checked for
+re-use, for the GPS position where it was recorded, and for whether it was recorded live. Small detection models
+now run on a normal laptop, and open VLMs of 2--4 billion parameters can read product names from a crop. This makes
+an affordable, locally run audit system possible for small and medium firms in Bangladesh, not only for
+multinationals with their own audit software.
+
+\section{Objectives}
+\begin{enumerate}
+  \item Turn a phone walkthrough video of a shelf or fridge into a structured audit report with evidence.
+  \item Count product facings and detect empty gaps on Bangladeshi shop shelves, including low-quality phone video.
+  \item Identify brands on single products, preferring ``no answer'' to a wrong answer (precision over recall).
+  \item Check a shop against its agreement: the agreed product, the agreed shelf or zone, and the agreed quantity.
+  \item Check evidence integrity: re-used or copied footage, the place and time of recording, coverage of the shelf.
+  \item Run every model locally (on any GPU or the CPU) so that client data never leaves the company.
+  \item Provide the tools around the audit that our partner asked for: a phone app for riders, an office dashboard,
+  delivery and stock tracking.
+\end{enumerate}
+
+\section{Scope}
+\textbf{In scope:} beverages, biscuits and snacks, soaps and detergents, and NutriCoco's pudding cups; open shelves
+in supermarkets and shop fridges; Bangla and English packaging; KPIs out-of-stock, share of shelf, placement
+compliance and price tags; Android and iOS through an installable web app.
+
+\textbf{Out of scope:} recognising every product in the world by training (brands are read from the package
+instead); payment decisions (the system recommends, a person decides); a tamper-proof native capture app (future
+work).
+
+\section{Proposed method}
+The system is a pipeline of small, separately testable steps (Fig.~\ref{fig:pipeline}).
+\begin{figure}[H]
+\centering
+\fbox{\parbox{0.92\linewidth}{\centering\small
+Phone video $\rightarrow$ \textbf{1. Keyframes} (sample, drop blurry and duplicate frames) $\rightarrow$
+\textbf{2. Detection} (YOLO nano: products, empty gaps, client product) $\rightarrow$
+\textbf{3. Recognition} (OCR and small VLM on single crops, brand catalogue) $\rightarrow$
+\textbf{4. Rules} (agreement, KPIs, integrity checks) $\rightarrow$
+\textbf{5. Report} (JSON + evidence images, dashboard, phone app)}}
+\caption{ShelfSense pipeline.}
+\label{fig:pipeline}
+\end{figure}
+\begin{enumerate}
+  \item \textbf{Keyframe extraction.} Frames are sampled by time (1--4 per second), blurry frames are removed with a
+  no-reference blur score~\cite{crete2007blur} and near-duplicates with perceptual hashes~\cite{zauner2010phash}.
+  Frames are processed one at a time so that long videos fit in memory.
+  \item \textbf{Product detection.} A YOLO nano detector~\cite{redmon2016yolo,jocher2023yolov8} trained for one
+  class, \emph{product}, first on the dense-shelf dataset SKU-110K~\cite{goldman2019sku110k} and then on our own
+  Bangladeshi footage. Small classifiers on the detected crops decide client product vs.\ other and empty gap vs.\
+  not a gap.
+  \item \textbf{Brand recognition.} An OCR reader and a small VLM~\cite{wang2024qwen2vl} read the name on each crop;
+  answers are snapped to a catalogue of brands sold in Bangladesh. An OCR match confirms a brand, a VLM-only answer is
+  marked ``check by eye''.
+  \item \textbf{Rules and integrity.} Results are compared with the shop's agreement valid on the day of recording.
+  Re-used footage is found with perceptual hashes and image matching~\cite{rublee2011orb,fischler1981ransac}; GPS
+  position, recording time and coverage are checked.
+  \item \textbf{Report and apps.} A JSON report with keyframes, boxes, KPIs and flags; an office dashboard; a phone
+  app for riders with GPS check-in at shops, live recording and offline upload.
+\end{enumerate}
+
+\section{Data}
+SKU-110K~\cite{goldman2019sku110k} (11,762 shelf photos, academic licence, never redistributed) for the first
+detector. Our own data: 175 phone videos recorded in one Bangladeshi supermarket (two batches, about 35 minutes),
+three branded-fridge clips, and NutriCoco's fridge videos. Test videos are separated from training videos in blocks
+of neighbouring clips, because neighbouring clips show the same shelf. Labels are drawn on keyframes and checked by
+team members.
+
+\section{Evaluation plan}
+\begin{itemize}
+  \item Detection: mAP50 and counting error (MAE) against hand counts on our own test frames, also at simulated
+  cheap-phone quality (lower resolution, strong JPEG compression, motion blur).
+  \item Brand reading: correct, wrong and no-answer rates on labelled crops; the wrong rate matters most.
+  \item Client product and empty gaps: found vs.\ missed vs.\ false alarms on held-out videos.
+  \item Integrity: detection rate on copied, re-encoded and cropped videos vs.\ false alarms on honest re-filming.
+  \item Speed on CPU and on a 4~GB GPU; end-to-end time per audit.
+\end{itemize}
+
+\section{Expected outcome and deliverables}
+A working prototype used on real data from our partner: the audit pipeline, a phone app, an office dashboard, the
+trained nano models, an evaluation against manual counts, weekly reports and a final design report. Planning,
+budget, impact and ethics are described in the accompanying documents.
+
+\section{Team and roles}
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+Member & Main responsibility \\
+\midrule
+Syed Ashfaq Shafin & Keyframe extraction, baseline VLM, pre-labelling, repository \\
+Sadid Mehal Habib & Product detector training and evaluation \\
+Shafil Ahmed & Counting, CPU speed, crop brand test \\
+Rutaba Adiba Rahman & Recording, audit pipeline and reports \\
+\bottomrule
+\end{tabular}
+\caption{Team roles (from the weekly reports).}
+\end{table}
+
+\section{Status at the end of CSE499A}
+The pipeline runs end to end on real videos in about 3--10~s per video on a laptop CPU. The detector trained on our
+own footage reaches mAP50 0.82 on our test videos. Re-used footage is caught (9/9 copies, 0/24 false alarms).
+The NutriCoco cup classifier finds the front cups with no false cups on 131 supermarket frames. A first
+out-of-stock check, the rider app, the office dashboard and delivery tracking are working. Details are in
+Weekly Reports 1--6.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

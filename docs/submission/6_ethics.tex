@@ -1,0 +1,138 @@
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{common}
+\doctitle{Ethics}
+\shelfauthors
+\begin{document}
+\maketitle
+
+\section{Principles}
+We follow the General Ethical Principles of the ICLR Code of Ethics~\cite{iclr2020ethics} and the NeurIPS Code of
+Ethics~\cite{neurips2023ethics}, which build on the ACM Code~\cite{acm2018code}; the IEEE Code~\cite{ieee2020code}
+applies to us as engineering students. Bangladesh is still building its data protection rules, so for personal data
+we also use the principles of the EU General Data Protection Regulation~\cite{gdpr2016} as a reference: a clear
+purpose, as little data as needed, limited storage time, and security. Table~\ref{tab:iclr} shows how each ICLR
+principle is kept \emph{in ShelfSense specifically}; the later sections give the details.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}X}
+\toprule
+ICLR general principle & How ShelfSense keeps it (project-specific) \\
+\midrule
+1. Contribute to society and human well-being & Targets a real Bangladeshi problem: fabricated audit reports after bribes. Built for a small local food company (NutriCoco) that cannot afford commercial audit tools; runs on a normal PC with free, open models. \\
+2. Uphold high standards of scientific excellence & Test videos kept apart from training videos in blocks (neighbouring clips show the same shelf); every number in our reports comes from a results file of a script in the repository; failures (VLM baseline, missed Mountain Dew, drink-brand test) are reported. \\
+3. Avoid harm & The main harm is accusing an honest shopkeeper: precision over recall (zero false cups on 1,946 supermarket keyframes at the chosen threshold), ``unclear'' instead of ``breach'' on low-quality video, evidence with every finding, and a person always decides payments. Road safety: no input needed while riding. \\
+4. Be honest, trustworthy and transparent & The dashboard marks sample data as demo and shows only measured findings next to real footage (after a false ``Pepsi'' sample finding was found); known limits (one fridge, tiny gap data) are stated; partner material is labelled as such. \\
+5. Be fair and avoid discrimination & Every shop is judged by the same written agreement valid on the day of recording, never by its location or owner; the app works in Bangla and on cheap phones so riders with low-end devices are not disadvantaged. \\
+6. Respect the work required to produce ideas and artefacts & Papers, datasets and libraries are cited; SKU-110K used only for research under its non-commercial licence and never redistributed; the AGPL-3.0 licence of the detector library is respected. \\
+7. Respect privacy & Rider GPS only between ``Start'' and ``Stop''; time-limited share links; close-up shelf videos, no face processing; only logged-in staff see videos; models run locally, so no video leaves the company. \\
+8. Honour confidentiality & NutriCoco's videos, prices and interview are under a signed NDA: kept off the public repository and processed only with local models (the interview was transcribed locally instead of with a cloud service). \\
+\bottomrule
+\end{tabularx}
+\caption{ICLR General Ethical Principles applied to ShelfSense.}
+\label{tab:iclr}
+\end{table}
+
+\section{NeurIPS ethics guidelines: areas that apply}
+\begin{itemize}
+  \item \textbf{Human participants and consent.} Riders and shopkeepers are the people affected. Riders are told
+  what is recorded; shops consent through their placement agreement. No crowd workers were used; labels were made
+  by the team.
+  \item \textbf{Data: privacy, consent, licences, representativeness.} Our footage shows shelves, not people.
+  SKU-110K's licence is respected. Our test data comes from one supermarket and one partner fridge, so we report
+  results as valid for that setting only and plan shop-fridge tests in CSE499B.
+  \item \textbf{Surveillance.} Worker tracking is the closest our system comes to surveillance; it is limited to
+  working time started by the rider and to the company's own staff.
+  \item \textbf{Deception and fraud.} The system is designed against fraud (fabricated reports, re-used or
+  computer-made videos) and does not generate content that could deceive.
+  \item \textbf{Environment.} Nano models on existing hardware; no large-model training.
+  \item \textbf{Mitigation: documentation, secure storage, legal compliance.} Every script and threshold is
+  documented in the repository; PINs are salted hashes, sessions expire, data stays on the company's server; the
+  licence and data-protection points are listed in the Impact document.
+\end{itemize}
+
+\section{Fairness: the risk of false accusation}
+ShelfSense judges whether a shop keeps an agreement that brings it money. A false finding, for example a
+competitor's product ``seen'' in a branded fridge, could cost an honest shopkeeper a payment. Small vision-language
+models are known to name objects that are not there~\cite{li2023pope}, and our own baseline confirmed this.
+Our rules:
+\begin{itemize}
+  \item \textbf{Precision over recall.} When unsure, the system says ``check by eye'' or ``unclear'', never
+  ``violation''. Thresholds were chosen on validation data so that false alarms on test data are zero or near zero,
+  accepting that some real problems are missed.
+  \item \textbf{Evidence for every finding.} Each finding links to a keyframe, a time in the video and a box, so a
+  person can check it and the shopkeeper can be shown it.
+  \item \textbf{A person decides.} The system recommends pay, hold or re-audit; it never withholds a payment by
+  itself. The AI assistant that answers questions about an audit is instructed to say that the auditor decides.
+  \item \textbf{Known limits are reported.} Low-quality videos give lower counts; below a minimum resolution a
+  shortfall is reported as ``unclear'' rather than as a breach.
+\end{itemize}
+
+\section{Privacy of field staff}
+Riders carry the app all day, and the app records their GPS position. This is the most sensitive data in the
+system.
+\begin{itemize}
+  \item \textbf{Purpose limited to work.} Tracking runs only after the rider presses start and stops when they press
+  stop; it is used for shop check-in/check-out, route distance and fuel cost.
+  \item \textbf{Access control.} Each rider sees only their own data. Office staff see routes; a share link for a
+  rider's live position is created by the office for a fixed time (2 hours to 7 days) and can be ended at any time.
+  The public link shows only the name, the last position, the current shop and the expiry.
+  \item \textbf{Data quality protects the worker too.} Inaccurate or impossible GPS points are ignored, so a bad fix
+  cannot create a false visit or false kilometres.
+  \item \textbf{Transparency.} Riders should be told, before the pilot, what is recorded, who sees it and how long it
+  is kept. We will agree a retention period with the partner and delete older data.
+\end{itemize}
+
+\section{Privacy of shopkeepers and shoppers}
+Shop videos are taken inside private businesses and can show customers.
+\begin{itemize}
+  \item In the pilot, videos are recorded only in shops that have an agreement with the company, which includes the audit.
+  \item Recording is close to the fridge or shelf and usually lasts 10--20 seconds (at most 60). The models process products only; faces
+  are not detected, recognised or stored separately.
+  \item Videos and evidence images are visible only to logged-in office staff and the rider who recorded them, and are
+  never published. The public demo website uses sample data and our own supermarket footage of shelves only.
+\end{itemize}
+
+\section{Confidentiality and data ownership}
+\begin{itemize}
+  \item \textbf{Partner data.} NutriCoco's videos, agreements, prices and interview recording are covered by a
+  signed non-disclosure agreement. They are kept on the team's computer, excluded from the public repository, and
+  processed only with local models: the interview was transcribed with a local Whisper model~\cite{radford2023whisper}
+  and the AI assistant runs on the local machine, so no partner data was sent to an outside AI service.
+  \item \textbf{Naming the partner.} The partner agreed to be named in the project and its public demo.
+  \item \textbf{Security.} PINs are stored only as salted hashes, sessions expire, repeated wrong PINs lock the
+  address, and the demo link uses HTTPS.
+\end{itemize}
+
+\section{Data sets, licences and our own footage}
+\begin{itemize}
+  \item SKU-110K~\cite{goldman2019sku110k} is licensed for academic, non-commercial use without redistribution. We
+  used it only for research, never uploaded its images, and the detector now used by default is trained only on our
+  own footage, so a later commercial use does not depend on SKU-110K.
+  \item Our supermarket footage shows shelves, not people, and was recorded by team members; it is shared only inside
+  the team.
+  \item Open-source licences are respected; the detector library's licence (AGPL-3.0) must be honoured or replaced
+  with a commercial licence before any paid deployment.
+\end{itemize}
+
+\section{Honesty in reporting}
+\begin{itemize}
+  \item Every number in our reports comes from a results file produced by a script in the repository; failures and
+  negative results (e.g.\ the VLM baseline, the missed Mountain Dew, the drink-brand test) are reported, not hidden.
+  \item Labels drafted with automatic tools are marked as such and must be checked by two team members before they
+  are used as ground truth.
+  \item Market figures from vendor reports are labelled as vendor figures.
+  \item Each member's contribution is listed in every weekly report.
+\end{itemize}
+
+\section{Wider effects}
+ShelfSense moves power towards the companies that pay for placement. Used fairly, it rewards honest shops and stops
+fabricated reports; used unfairly, it could be used to cut payments on weak evidence or to over-monitor workers.
+We cannot control every use, but the design makes the fair use easier: evidence is shown with each finding,
+uncertain results are labelled, decisions stay with people, and tracking is limited to working time. We will
+discuss these points with the partner before the pilot and include them in the pilot agreement.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

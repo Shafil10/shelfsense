@@ -1,0 +1,193 @@
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{common}
+\doctitle{Project Planning and Budget}
+\shelfauthors
+\begin{document}
+\maketitle
+
+\section{Planning approach}
+The capstone runs over two courses: CSE499A (Fall 2026, design and prototype) and CSE499B (next semester, pilot
+and final system). We work in one-to-two-week sprints, each ending with a weekly report whose numbered targets
+become the next report's follow-up. Code is in one GitHub repository; data and model weights are shared through
+Google Drive and never committed. Every script is tested before it is reported, and every reported number comes
+from a results file in the repository.
+
+\section{Gantt chart}
+Fig.~\ref{fig:gantt} shows the whole project: CSE499A as it actually ran (weeks counted from 27 September 2026,
+diamonds = submissions) and the CSE499B plan (weeks of next semester). Bars of the same colour belong to the same
+work stream; the lead members are given in Tables~\ref{tab:a} and~\ref{tab:b}.
+
+\begin{figure}[H]
+\centering
+\footnotesize
+\begin{ganttchart}[
+    x unit=0.43cm, y unit chart=0.43cm, y unit title=0.5cm,
+    hgrid, vgrid={*{11}{black!10, dotted}, *{1}{black!60, thick}, *{12}{black!10, dotted}},
+    title height=1, title label font=\scriptsize\bfseries,
+    bar height=0.55, bar top shift=0.22, bar/.append style={fill=blue!45, draw=blue!60!black},
+    group/.append style={fill=black!70}, group height=0.25, group top shift=0.4,
+    milestone/.append style={fill=red!75, draw=red!50!black}, milestone height=0.6, milestone top shift=0.2,
+    bar label font=\scriptsize, group label font=\scriptsize\bfseries, milestone label font=\scriptsize\itshape,
+    bar label node/.append style={align=right}, link/.style={-latex, draw=black!50}
+  ]{1}{24}
+  \gantttitle{CSE499A (Fall 2026), week starting 27 Sep}{12} \gantttitle{CSE499B (next semester), week}{12} \\
+  \gantttitlelist{1,...,12}{1} \gantttitlelist{1,...,12}{1} \\
+  \ganttgroup{Definition and data}{1}{4} \\
+  \ganttbar{Problem, scope, KPIs}{1}{2} \\
+  \ganttbar{Literature review}{1}{3} \ganttbar[bar/.append style={fill=blue!45}]{}{12}{12} \\
+  \ganttbar[bar/.append style={fill=teal!50}]{Supermarket footage (2 batches)}{2}{4} \ganttbar[bar/.append style={fill=teal!50}]{}{8}{8} \\
+  \ganttbar[bar/.append style={fill=teal!50}]{Keyframe extraction}{2}{3} \\
+  \ganttgroup{Models}{4}{11} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{Zero-shot VLM baseline}{4}{5} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{SKU-110K detector}{5}{7} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{OCR + crop brand reading}{7}{8} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{Labels + own-footage detector}{9}{9} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{NutriCoco cup classifier}{11}{11} \\
+  \ganttbar[bar/.append style={fill=orange!60}]{Out-of-stock (empty gaps) v1}{11}{12} \\
+  \ganttgroup{System}{6}{12} \\
+  \ganttbar[bar/.append style={fill=violet!45}]{Audit pipeline + integrity checks}{6}{9} \\
+  \ganttbar[bar/.append style={fill=violet!45}]{Server, rider app, office screens}{7}{10} \\
+  \ganttbar[bar/.append style={fill=violet!45}]{Live capture, deliveries, outlets}{10}{12} \\
+  \ganttgroup{CSE499B plan}{13}{24} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Label checks, VLM re-score}{13}{14} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Pilot set-up with NutriCoco}{13}{15} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Shop-fridge videos, cup test}{14}{17} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Drink-brand classifier}{15}{18} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Out-of-stock v2, price tags}{16}{19} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Online server, app roll-out}{17}{20} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Pilot running}{19}{22} \\
+  \ganttbar[bar/.append style={fill=green!45}]{Evaluation, demo, final report}{21}{24} \\
+  \ganttmilestone{Weekly reports 1--6}{1} \ganttmilestone{}{3} \ganttmilestone{}{5} \ganttmilestone{}{7}
+  \ganttmilestone{}{9} \ganttmilestone{}{11} \\
+  \ganttmilestone{Proposal; final documents}{6} \ganttmilestone{}{12} \ganttmilestone{}{24}
+\end{ganttchart}
+\caption{Gantt chart of the project. Left of the thick line: CSE499A as carried out; right: CSE499B plan.}
+\label{fig:gantt}
+\end{figure}
+
+\section{CSE499A: plan and what happened}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{clXX}
+\toprule
+Sprint & Report & Planned deliverable & Outcome \\
+\midrule
+1 & Report 1 & Repository, scope, KPIs, first literature review & Done \\
+2 & Report 2 & Footage, keyframe extractor, dataset statistics & Done: 175 supermarket videos, extractor with blur and duplicate filters \\
+3 & Report 3 (29 Oct) & Zero-shot VLM baseline and failure cases & Done: Qwen2-VL-2B on fridge videos; failures documented \\
+4 & Report 4 (to 1 Nov) & Labelled subset, YOLO nano, mAP & Done: SKU-110K detector (mAP50 0.913 on SKU-110K), crop brand test, OCR \\
+5 & Report 5 (25 Nov) & End-to-end pipeline, JSON report & Done: audit report, re-use check, detector trained on own footage, phone app, office screens \\
+6 & Report 6 (10 Dec) & Evaluation against manual counts, demo & Partly: NutriCoco cup counts vs.\ hand counts, live capture, demo link; full evaluation moved to CSE499B \\
+\bottomrule
+\end{tabularx}
+\caption{CSE499A sprints.}\label{tab:a}
+\end{table}
+
+\textbf{Changes to the plan and why.}
+\begin{itemize}
+  \item The whole-image VLM approach was replaced by detector + crop reading after the Sprint 3 baseline showed
+  invented brands and no real counting.
+  \item After the supervisor's feedback (22 November) all models run locally on any GPU or the CPU, and test
+  accuracy is raised using only our own Bangladeshi footage.
+  \item A real client, NutriCoco, joined in late October. Its requirements (delivery tracking, stock, orders, rider
+  app) added work that was not in the original six-sprint plan; we did it alongside the audit work because a real
+  user is the best test of the system.
+\end{itemize}
+
+\section{CSE499B plan}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXlc}
+\toprule
+Weeks & Work & Lead & Depends on \\
+\midrule
+1--2 & Team check of the test labels and empty-gap labels; re-score the VLM baseline & All & -- \\
+1--3 & Pilot set-up with NutriCoco: 3--5 shops, signed shop agreements (shelf, zone, number of cups), filming guide & Rutaba, Shafil & Partner \\
+2--5 & Record shop-fridge videos; test the cup counter in real fridges (glare, other green products, cups at the back) & Shafil, Sadid & Pilot \\
+3--6 & Drink-brand classifier from 10--15 more drink-shelf videos (Mountain Dew, Sprite, Fanta on the wrong shelf) & Sadid & Videos \\
+4--7 & Out-of-stock part 2 (empty shelf ends, whole empty shelves) and price-tag reading & Shafin & Labels \\
+5--8 & Server on the internet, phone app installed by the partner's riders, backups & Shafin, Rutaba & Budget \\
+7--10 & Pilot running: weekly audits, delivery list and shop stock in daily use; feedback from riders and office & All & Pilot \\
+9--12 & Final evaluation against manual counts, cost comparison with manual audits, demo, final report and poster & All & -- \\
+\bottomrule
+\end{tabularx}
+\caption{CSE499B work plan (week numbers within the semester).}\label{tab:b}
+\end{table}
+
+\section{Risks}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{XlX}
+\toprule
+Risk & Likelihood & Response \\
+\midrule
+Partner's shop videos arrive late & High & Keep testing on supermarket footage; agree a filming schedule at the start \\
+Models fail in real shop fridges (glare, clutter) & Medium & Retrain on pilot footage; report ``unclear'' instead of guessing \\
+Too few drink-shelf videos for a brand classifier & Medium & Record them ourselves in the supermarket we already use \\
+Labels checked by only one person & Medium & Review pages are ready; two members check the test sets first \\
+Phone or network limits of riders & Medium & Offline queue in the app; compressed 720p recording \\
+Licence of the detector library (Ultralytics, AGPL-3.0) for commercial use & Medium & Decide before any paid deployment: comply with AGPL or obtain a licence \\
+Team member unavailable & Low & Every part is documented and has run commands in the repository \\
+\bottomrule
+\end{tabularx}
+\caption{Main risks.}
+\end{table}
+
+\section{Budget}
+\subsection{CSE499A (spent)}
+The prototype was built without paid services. Software is open source (Python, PyTorch, Ultralytics, OpenCV,
+EasyOCR, Ollama with open models, faster-whisper, Leaflet with OpenStreetMap maps, SQLite). Training used a team
+member's existing PC (GTX 1650, 4~GB) and the free Kaggle tier. The demo link uses a free Cloudflare tunnel.
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{Xr}
+\toprule
+Item & Cost (Tk) \\
+\midrule
+Software, AI models, maps, database (all open source / free) & 0 \\
+Computing (own PC and laptops, free Kaggle GPU hours) & 0 \\
+Demo hosting (own PC + free tunnel) & 0 \\
+Travel and mobile data for recording in the supermarket (estimate) & 3,750 \\
+Printing of reports (estimate) & 1,250 \\
+\midrule
+\textbf{Total CSE499A} & \textbf{5,000} \\
+\bottomrule
+\end{tabularx}
+\caption{CSE499A costs.}
+\end{table}
+
+\subsection{CSE499B and pilot (estimate)}
+Foreign prices are converted at about 122~Tk per USD and 140~Tk per EUR; all figures are estimates to be confirmed
+when bought.
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{Xlr}
+\toprule
+Item & Basis & Cost (Tk) \\
+\midrule
+Cloud server (VPS, 8 vCPU / 16 GB) & about EUR 15 per month $\times$ 4 months & 8,500 \\
+Domain name & 1 year & 3,750 \\
+Mobile data for pilot uploads & about 6 MB per 20-s video; 10 shops, daily videos & 3,000 \\
+Travel to pilot shops in Mirpur & 20 trips & 8,000 \\
+Android test phone (optional) & for testing on real hardware & 30,000 \\
+Google Play developer account (optional) & USD 25 one-time; the web app works without it & 3,100 \\
+Printing of final report and poster & & 5,000 \\
+Contingency (10\%) & & 6,100 \\
+\midrule
+\textbf{Total CSE499B (with optional items)} & & \textbf{67,450} \\
+\textbf{Total CSE499B (without optional items)} & & \textbf{31,050} \\
+\bottomrule
+\end{tabularx}
+\caption{CSE499B and pilot budget (estimate).}
+\end{table}
+
+The partner's own costs (payments to shops, riders, fuel) are not part of the project budget. Running cost after
+the project for one small company is mainly the server and the riders' mobile data; the AI models need no paid
+service because they run on the server itself.
+
+\end{document}

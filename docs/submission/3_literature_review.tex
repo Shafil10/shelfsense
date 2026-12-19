@@ -1,0 +1,150 @@
+\documentclass[journal,onecolumn]{IEEEtran}
+\input{common}
+\doctitle{Literature Review}
+\shelfauthors
+\begin{document}
+\maketitle
+
+\section{Introduction}
+ShelfSense audits retail shelves and fridges from phone video. Four bodies of work meet here: (i) product
+recognition and dense detection on store shelves, (ii) vision-language models (VLMs) for images and video,
+(iii) text reading on packaging, and (iv) image forensics for checking that evidence is genuine. This review
+covers each area, says what we took from it and where it falls short for our setting: Bangladeshi shops, cheap
+phone video, Bangla packaging, and laptops without a large GPU.
+
+\section{Product recognition on store shelves}
+Early work treated shelf recognition as matching shelf images to clean studio photos of each product.
+GroZi-120~\cite{merler2007grozi} showed how large the gap is between ``in vitro'' product photos and ``in situ''
+shelf images. The Grocery Products dataset~\cite{george2014grocery} framed it as per-exemplar multi-label
+classification over thousands of product classes, and the Freiburg Groceries dataset~\cite{jund2016freiburg}
+provided phone photos of 25 grocery categories. Tonioni et al.~\cite{tonioni2018pipeline} split the task into a
+class-agnostic product detector followed by recognition of each crop against reference images, which is the same
+split we use. The survey by Santra and Mukherjee~\cite{santra2019survey} lists the recurring difficulties: many
+near-identical products, small objects, changing packaging, glare and occlusion, and the cost of keeping a
+reference image for every product.
+
+\textbf{Gap for us.} These methods need a reference image per product. Bangladeshi shops sell hundreds of local
+brands that are not in any dataset, and packaging changes often. We therefore read the name on the package
+instead of matching images, and train only a few classes that the client actually needs (its own product, empty
+gap).
+
+\section{Dense object detection}
+General detectors such as Faster R-CNN~\cite{ren2015faster}, DETR~\cite{carion2020detr} and the YOLO
+family~\cite{redmon2016yolo,jocher2023yolov8} work well on everyday scenes with a few objects. Shelves are
+different: a single photo may hold more than a hundred touching, similar boxes. Goldman et al.\ introduced
+SKU-110K~\cite{goldman2019sku110k}, 11,762 shelf images with about 1.7 million boxes, and showed that standard
+detectors produce overlapping and merged boxes in such scenes; they proposed a soft-IoU layer and an EM-based
+merging step. Today's one-stage YOLO models trained on SKU-110K reach high mAP without these additions, and their
+nano versions (a few million parameters) run on a CPU.
+
+\textbf{What we found.} A YOLOv8n trained on a 2,000--4,000 image subset of SKU-110K reached mAP50 0.913 on
+SKU-110K validation images but only 0.72 on our own Bangladeshi test frames, and it failed on close-up products
+such as milk cartons, because SKU-110K objects are small and far away. The same nano model trained only on our own
+footage reached 0.82. Domain match mattered more than dataset size.
+
+\section{Vision-language models}
+CLIP~\cite{radford2021clip} aligned images and text, and LLaVA~\cite{liu2023llava} connected a vision encoder to
+a language model so that it can answer questions about an image. Qwen2-VL~\cite{wang2024qwen2vl} and
+Qwen2.5-VL~\cite{bai2025qwen25vl} accept images at their own resolution and also accept video;
+LLaVA-OneVision~\cite{li2024llavaov} and Video-LLaVA~\cite{lin2024videollava} handle single images, several images
+and video with one model. Small models such as SmolVLM~\cite{marafioti2025smolvlm} aim at phones and laptops.
+Video-MME~\cite{fu2024videomme} evaluates such models on video and shows a large drop on long videos and on
+fine-grained questions.
+
+Several studies describe the weaknesses that matter for audits. POPE~\cite{li2023pope} measures object
+hallucination: VLMs often say an object is present when it is not, especially objects that usually appear
+together. ``Vision language models are blind''~\cite{rahmanzadehgervi2024blind} shows failures on simple visual
+tasks such as counting overlapping shapes, and Paiss et al.~\cite{paiss2023count} show that CLIP-style models do
+not represent counts beyond small numbers without extra training.
+
+\textbf{What we found.} Qwen2-VL-2B, zero-shot on our fridge videos, named brands that are typical for a fridge
+but were not there (Pepsi, 7up and Dr Pepper in a Coca-Cola fridge; brand precision 0.13--0.30), answered every
+count question with 10 or 1, and invented price lists. Better prompts fixed the output format but not the
+perception. On single product crops the same model was right on 67\% of readable crops, and with a brand
+catalogue 72\%. This matches the literature and is why ShelfSense uses a detector for counting and gives the VLM
+only single crops, never a whole fridge for a yes/no violation.
+
+\section{Reading text on packaging}
+Scene-text reading is usually split into text detection, e.g.\ CRAFT~\cite{baek2019craft}, and recognition, e.g.\
+CRNN~\cite{shi2017crnn}; open toolkits such as EasyOCR combine the two with models for many scripts including
+Bengali. OCR has the opposite failure profile of a VLM: it rarely invents a name, but it misses stylised logos
+and tiny print. On our 67 readable crops OCR with a brand catalogue gave 18 correct and 0 wrong answers;
+OCR first and VLM second gave 52 correct and 3 wrong. We therefore treat an OCR match as a confirmed brand and a
+VLM-only answer as ``check by eye''.
+
+\section{Evidence integrity and video quality}
+Audits are only useful if the video is real and readable. For blur, the variance of the Laplacian is common but
+depends on scene content; the no-reference blur effect of Crete et al.~\cite{crete2007blur} compares an image with
+a re-blurred copy and separated sharp from blurred frames in our footage where the Laplacian did not. For re-used
+footage, perceptual hashes~\cite{zauner2010phash} catch copies and re-encodes; crops and partial copies need local
+feature matching such as ORB~\cite{rublee2011orb} with RANSAC~\cite{fischler1981ransac} and a pixel comparison after
+alignment. We use both, in that order, because hashing is cheap and matching is only needed when hashing finds
+nothing.
+
+\section{Speech and interviews}
+Requirements from our partner's delivery staff came as a Bangla voice recording. Whisper~\cite{radford2023whisper}
+transcribes many languages, including Bangla, and its open weights run on a 4~GB GPU, so the recording did not
+have to leave the team's computer (the partner's material is under an NDA).
+
+\section{Commercial systems and market}
+Retail execution tools (image recognition for shelves, field-force apps) are offered by vendors such as Trax,
+Infilect and ParallelDots, and field-force apps such as FieldPro or BeatRoute. A vendor market report estimates the
+retail execution monitoring AI market at USD 3.8 billion in 2025, growing to USD 14.2 billion by 2034, with Asia
+Pacific growing fastest~\cite{dataintelo2025market} (vendor figures, not peer reviewed). These products are
+priced for large brands, run in the vendor's cloud, and are trained on markets with few local brands. Small
+Bangladeshi firms like our partner have no affordable option.
+
+\section{Techniques, skills and modern engineering tools}
+The review above decided which techniques we use; Table~\ref{tab:tools} lists the modern tools we learned and used
+to build and test them, and the skill each one required.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.6cm}X}
+\toprule
+Area & Tools & Technique / skill used in ShelfSense \\
+\midrule
+Deep learning & PyTorch (CUDA, CPU), Ultralytics YOLOv8n / YOLO11n / YOLO26n, YOLOv8n-cls & Training and fine-tuning nano detectors and classifiers, data augmentation for cheap-phone quality, mAP and counting-error evaluation \\
+Deployment runtimes & ONNX Runtime (DirectML), OpenVINO & Export and benchmarking on any GPU or CPU, as the supervisor required \\
+Vision-language models & Qwen2-VL-2B (Hugging Face Transformers), Qwen2.5-VL-3B, Gemma~3 and Moondream via Ollama & Zero-shot prompting, JSON-answer parsing, local inference without internet \\
+Computer vision & OpenCV, EasyOCR, perceptual hashing (imagehash), ORB + RANSAC & Keyframe sampling, blur measurement, text reading, copy and crop detection \\
+Speech & faster-whisper (Whisper large-v3) & Local transcription of the partner's Bangla interview \\
+Data and labelling & Own label-review pages, Python scripts, Kaggle and Colab notebooks & Video-level train/test split, two-person label checks \\
+Back end and apps & Python HTTP server, SQLite, HTML/JavaScript web app (PWA), IndexedDB, MediaRecorder, Geolocation API, Leaflet + OpenStreetMap & Geofenced check-in, live capture tickets, offline queue, office dashboard \\
+Security & PBKDF2-hashed PINs, HTTPS tunnel (Cloudflare), SHA-256 & Login, role-based access, tamper-evident evidence \\
+Testing and teamwork & pytest (128 tests), headless Edge (DevTools protocol), Git and GitHub, LaTeX (Overleaf) & Automated tests, browser tests with fake camera and GPS, version control, weekly reports \\
+\bottomrule
+\end{tabularx}
+\caption{Modern engineering tools used and the skills they required.}
+\label{tab:tools}
+\end{table}
+
+\section{Comparison and research gap}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXXl}
+\toprule
+Approach & Strength & Weakness for our setting & Used in ShelfSense \\
+\midrule
+Reference-image matching~\cite{george2014grocery,tonioni2018pipeline} & Fine-grained product IDs & Needs a photo of every local product & No \\
+Dense detector (SKU-110K, YOLO)~\cite{goldman2019sku110k,jocher2023yolov8} & Accurate counts, fast, small & Domain shift to Bangladeshi shops, close-ups & Yes, retrained on own footage \\
+Whole-image VLM~\cite{wang2024qwen2vl,li2024llavaov} & Open vocabulary, questions in words & Invents brands, cannot count, slow & Only as an explanation aid \\
+VLM on single crops & Reads names of unseen brands & Still some wrong names, slow on 4~GB GPU & Yes, ``check by eye'' \\
+OCR + brand catalogue~\cite{baek2019craft,shi2017crnn} & Almost never wrong & Misses logos and small print & Yes, confirms brands \\
+Perceptual hash + ORB/RANSAC~\cite{zauner2010phash,rublee2011orb} & Finds copied and cropped footage & Honest re-filming looks similar & Yes, with tuned thresholds \\
+Commercial retail AI~\cite{dataintelo2025market} & Complete products & Cloud, price, few local brands & No \\
+\bottomrule
+\end{tabularx}
+\caption{Approaches compared.}
+\end{table}
+
+The gap ShelfSense addresses is a low-cost audit that (a) runs fully on local hardware with nano models, (b) works
+on low-resolution phone video from Bangladeshi shops, (c) reads local brands without a reference image per product,
+(d) prefers no answer to a false accusation, and (e) checks that the evidence itself is genuine. We found no
+published system that combines these for small firms in South Asia.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
